@@ -13,6 +13,10 @@ rm -f "$ICONS_DIR/32x32/apps/ferrum-files.png"
 rm -f "$ICONS_DIR/128x128/apps/ferrum-files.png"
 rm -f "$ICONS_DIR/256x256/apps/ferrum-files.png"
 rm -f "$ICONS_DIR/512x512/apps/ferrum-files.png"
+rm -f "$ICONS_DIR/32x32/apps/ferrum.png"
+rm -f "$ICONS_DIR/128x128/apps/ferrum.png"
+rm -f "$ICONS_DIR/256x256/apps/ferrum.png"
+rm -f "$ICONS_DIR/512x512/apps/ferrum.png"
 
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database "$APPS_DIR" >/dev/null 2>&1 || true

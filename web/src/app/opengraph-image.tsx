@@ -33,7 +33,6 @@ export default async function OpengraphImage() {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 22 }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={iconSrc} width={88} height={88} alt="" />
           <div style={{ display: "flex", flexDirection: "column" }}>
             <span style={{ fontSize: 46, fontWeight: 700 }}>Ferrum Files</span>
@@ -42,9 +41,18 @@ export default async function OpengraphImage() {
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-          <span style={{ fontSize: 50, fontWeight: 700, lineHeight: 1.12, maxWidth: 1000 }}>
-            Dolphin power, Windows 11 clarity, built-in disk intelligence.
-          </span>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              fontSize: 48,
+              fontWeight: 700,
+              lineHeight: 1.15,
+            }}
+          >
+            <span>Dolphin power, Windows 11 clarity,</span>
+            <span>built-in disk intelligence.</span>
+          </div>
           <span style={{ fontSize: 26, color: "#a6afbf" }}>
             Folder weight by file type · Dev Bloat cleaner · BLAKE3 duplicates
           </span>

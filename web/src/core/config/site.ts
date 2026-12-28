@@ -8,26 +8,41 @@ const parsedEnv = SiteEnvSchema.safeParse({
   NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
 });
 
-const rawSiteUrl = parsedEnv.success && parsedEnv.data.NEXT_PUBLIC_SITE_URL
-  ? parsedEnv.data.NEXT_PUBLIC_SITE_URL
-  : "https://ferrum-files.vercel.app";
+const rawSiteUrl =
+  parsedEnv.success && parsedEnv.data.NEXT_PUBLIC_SITE_URL
+    ? parsedEnv.data.NEXT_PUBLIC_SITE_URL
+    : "https://ferrum-files.vercel.app";
+
+const githubRepo = "https://github.com/victoraranguren/ferrum-files";
+const releaseTag = "v0.1.0-beta.1";
+const debFilename = "ferrum-files_0.1.0-beta.1_amd64.deb";
+const tarballFilename = "ferrum-files_0.1.0-beta.1_linux_x86_64.tar.xz";
 
 export const SITE_CONFIG = {
   name: "Ferrum Files",
   command: "ferrum",
-  version: "0.1.0",
+  version: "0.1.0-beta.1",
+  releaseTag,
   siteUrl: rawSiteUrl.replace(/\/+$/, ""),
-  githubRepo: "https://github.com/victoraranguren/ferrum-files",
-  githubReleases: "https://github.com/victoraranguren/ferrum-files/releases/latest",
-  githubIssues: "https://github.com/victoraranguren/ferrum-files/issues",
+  githubRepo,
+  githubReleases: `${githubRepo}/releases`,
+  githubReleaseTagUrl: `${githubRepo}/releases/tag/${releaseTag}`,
+  debDownloadUrl: `${githubRepo}/releases/download/${releaseTag}/${debFilename}`,
+  tarballDownloadUrl: `${githubRepo}/releases/download/${releaseTag}/${tarballFilename}`,
+  installScriptUrl:
+    "https://raw.githubusercontent.com/victoraranguren/ferrum-files/main/install.sh",
+  installCommand:
+    "curl -fsSL https://raw.githubusercontent.com/victoraranguren/ferrum-files/main/install.sh | bash",
+  githubIssues: `${githubRepo}/issues`,
   authorName: "Victor Aranguren",
   authorUrl: "https://github.com/victoraranguren",
-  debFilename: "Ferrum Files_0.1.0_amd64.deb",
+  debFilename,
+  tarballFilename,
   license: "MIT",
   stats: {
     binarySizeMb: "4.7 MB",
     debSizeMb: "2.06 MB",
-    license: "MIT",
     telemetry: "0",
+    license: "MIT",
   },
 } as const;

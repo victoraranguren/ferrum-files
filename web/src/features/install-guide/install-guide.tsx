@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ArrowUpRight, CheckCircle2, Terminal } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, Download, Terminal } from "lucide-react";
 import { SITE_CONFIG } from "@/core/config/site";
 import { useLocale } from "@/core/i18n/locale-context";
 import { CopyCommandBlock } from "@/shared/components/copy-command-button";
@@ -11,16 +11,20 @@ type InstallTab = "deb" | "script" | "source" | "deps";
 
 const TAB_ORDER: InstallTab[] = ["deb", "script", "source", "deps"];
 
-const DEB_INSTALL_CMD = `sudo apt install "./${SITE_CONFIG.debFilename}"`;
+const UNIVERSAL_INSTALL_CMD = SITE_CONFIG.installCommand;
+const UNIVERSAL_USER_CMD = `curl -fsSL ${SITE_CONFIG.installScriptUrl} | bash -s -- --user`;
 
-const LOCAL_SCRIPT_CMD = `git clone ${SITE_CONFIG.githubRepo}.git
-cd ferrum-files
-bash scripts/install-local.sh`;
+const DEB_INSTALL_CMD = `curl -fLO "${SITE_CONFIG.debDownloadUrl}"
+sudo apt install "./${SITE_CONFIG.debFilename}"`;
+
+const TARBALL_INSTALL_CMD = `curl -fLO "${SITE_CONFIG.tarballDownloadUrl}"
+tar -xJf "${SITE_CONFIG.tarballFilename}"
+cp -r ferrum-files/bin/* ~/.local/bin/
+cp -r ferrum-files/share/* ~/.local/share/`;
 
 const SOURCE_BUILD_CMD = `git clone ${SITE_CONFIG.githubRepo}.git
 cd ferrum-files
-bun install
-bun run tauri:build:deb`;
+bash scripts/install-local.sh`;
 
 const DEPS_DEBIAN_CMD = `sudo apt update && sudo apt install -y \\
   build-essential curl file pkg-config libssl-dev \\
@@ -121,22 +125,37 @@ export function InstallGuide() {
                   </div>
 
                   <CopyCommandBlock
-                    command={DEB_INSTALL_CMD}
-                    ariaLabel={`${t.install.copyAriaPrefix} ${DEB_INSTALL_CMD}`}
+                    command={UNIVERSAL_INSTALL_CMD}
+                    ariaLabel={`${t.install.copyAriaPrefix} install.sh`}
                     copiedLabel={t.install.copiedText}
                     failedLabel={t.install.copyFailedText}
                   />
 
+                  <CopyCommandBlock
+                    command={UNIVERSAL_USER_CMD}
+                    ariaLabel={`${t.install.copyAriaPrefix} install.sh --user`}
+                    copiedLabel={t.install.copiedText}
+                    failedLabel={t.install.copyFailedText}
+                    compact
+                  />
+
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <a
-                      href={SITE_CONFIG.githubReleases}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="ferrum-press inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 text-xs font-medium text-white no-underline hover:bg-[var(--accent-hover)]"
-                    >
-                      <span>{t.install.debDownloadBtn}</span>
-                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </a>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a
+                        href={SITE_CONFIG.debDownloadUrl}
+                        className="ferrum-press inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 text-xs font-medium text-white no-underline hover:bg-[var(--accent-hover)]"
+                      >
+                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{t.install.debDownloadBtn}</span>
+                      </a>
+                      <a
+                        href={SITE_CONFIG.tarballDownloadUrl}
+                        className="ferrum-press inline-flex h-10 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3.5 text-xs font-medium text-[var(--text-primary)] no-underline hover:bg-[var(--surface-hover)]"
+                      >
+                        <span>.tar.xz</span>
+                        <ArrowUpRight className="h-3.5 w-3.5 text-[var(--text-muted)]" aria-hidden="true" />
+                      </a>
+                    </div>
                     <p className="font-mono text-xs text-[var(--text-muted)]">
                       {t.install.debUninstallNote}
                     </p>
@@ -156,8 +175,8 @@ export function InstallGuide() {
                   </div>
 
                   <CopyCommandBlock
-                    command={LOCAL_SCRIPT_CMD}
-                    ariaLabel={`${t.install.copyAriaPrefix} scripts/install-local.sh`}
+                    command={DEB_INSTALL_CMD}
+                    ariaLabel={`${t.install.copyAriaPrefix} ${SITE_CONFIG.debFilename}`}
                     copiedLabel={t.install.copiedText}
                     failedLabel={t.install.copyFailedText}
                   />
@@ -188,11 +207,21 @@ export function InstallGuide() {
                   </div>
 
                   <CopyCommandBlock
-                    command={SOURCE_BUILD_CMD}
-                    ariaLabel={`${t.install.copyAriaPrefix} bun run tauri:build:deb`}
+                    command={TARBALL_INSTALL_CMD}
+                    ariaLabel={`${t.install.copyAriaPrefix} ${SITE_CONFIG.tarballFilename}`}
                     copiedLabel={t.install.copiedText}
                     failedLabel={t.install.copyFailedText}
                   />
+
+                  <div className="pt-1">
+                    <a
+                      href={SITE_CONFIG.tarballDownloadUrl}
+                      className="ferrum-press inline-flex h-10 items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-4 text-xs font-medium text-[var(--text-primary)] no-underline hover:bg-[var(--surface-hover)]"
+                    >
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{SITE_CONFIG.tarballFilename}</span>
+                    </a>
+                  </div>
                 </div>
               ) : null}
 
@@ -206,6 +235,14 @@ export function InstallGuide() {
                       {t.install.depsNote}
                     </p>
                   </div>
+
+                  <CopyCommandBlock
+                    command={SOURCE_BUILD_CMD}
+                    ariaLabel={`${t.install.copyAriaPrefix} scripts/install-local.sh`}
+                    copiedLabel={t.install.copiedText}
+                    failedLabel={t.install.copyFailedText}
+                    compact
+                  />
 
                   <div className="space-y-3">
                     <div>

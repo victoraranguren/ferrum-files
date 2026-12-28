@@ -32,6 +32,27 @@ Explorador de archivos nativo para Linux construido en **Rust + Tauri v2**, dise
 
 ## Instalación rápida (Linux)
 
+### Instalador universal (`.deb` o `.tar.xz` automático)
+
+Descarga el último release desde [GitHub Releases](https://github.com/victoraranguren/ferrum-files/releases), valida `SHA-256`, instala el `.deb` en Debian/Ubuntu o extrae el `.tar.xz` portable en otras distros Linux:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/victoraranguren/ferrum-files/main/install.sh | bash
+```
+
+Para instalar sin `sudo` usando el `.tar.xz` portable en `~/.local/bin/ferrum`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/victoraranguren/ferrum-files/main/install.sh | bash -s -- --user
+```
+
+### Descarga directa (Beta `v0.1.0-beta.1`)
+
+- **Debian / Ubuntu:** [`ferrum-files_0.1.0-beta.1_amd64.deb`](https://github.com/victoraranguren/ferrum-files/releases/download/v0.1.0-beta.1/ferrum-files_0.1.0-beta.1_amd64.deb)
+- **Linux genérico (Fedora, Arch, etc.):** [`ferrum-files_0.1.0-beta.1_linux_x86_64.tar.xz`](https://github.com/victoraranguren/ferrum-files/releases/download/v0.1.0-beta.1/ferrum-files_0.1.0-beta.1_linux_x86_64.tar.xz)
+
+### Compilar desde código fuente (sin `sudo`)
+
 ```bash
 git clone https://github.com/victoraranguren/ferrum-files.git
 cd ferrum-files
@@ -39,6 +60,10 @@ bash scripts/install-local.sh
 ```
 
 Esto compila el binario optimizado en Rust e instala el comando `ferrum` en `~/.local/bin` junto al lanzador de tu menú de aplicaciones (sin requerir `sudo`). Para dependencias por distribución, compilación de `.deb` o resolución de problemas, lee [INSTALL.md](./INSTALL.md).
+
+## Web del repositorio (`web/`)
+
+La carpeta [`web/`](./web) contiene la landing bilingüe (EN/ES) en **Next.js 15 (App Router)** con demo interactiva del explorador, Propiedades y Limpiador, además de enlaces directos a los releases y al instalador universal. Para desplegarla en Vercel, importa el repo y configura **Root Directory** como `web`.
 
 ## Atajos de teclado
 

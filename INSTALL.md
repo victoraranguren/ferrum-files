@@ -4,12 +4,46 @@ Esta guía explica cómo instalar, usar, actualizar y desinstalar **Ferrum Files
 
 ---
 
-## Opción 1: Instalar desde paquete `.deb` (Debian, Ubuntu, Linux Mint, Pop!_OS)
+## Opción 1: Instalador universal (recomendado)
 
-Si descargas el paquete `.deb` desde la sección **Releases** de GitHub (o tras compilarlo tú mismo):
+Detecta automáticamente si estás en Debian/Ubuntu (instala el `.deb` con `apt`) u otra distro Linux (extrae el `.tar.xz` en `~/.local/bin/ferrum`), valida `SHA-256` e incluye pre-releases beta:
 
 ```bash
-sudo apt install "./Ferrum Files_0.1.0_amd64.deb"
+curl -fsSL https://raw.githubusercontent.com/victoraranguren/ferrum-files/main/install.sh | bash
+```
+
+Para instalar sin `sudo` en cualquier distro Linux (modo `.tar.xz` portable):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/victoraranguren/ferrum-files/main/install.sh | bash -s -- --user
+```
+
+Para fijar una versión concreta (por ejemplo `v0.1.0-beta.1`):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/victoraranguren/ferrum-files/main/install.sh | bash -s -- --version v0.1.0-beta.1
+```
+
+---
+
+## Opción 2: Descarga directa de `.deb` o `.tar.xz` (GitHub Releases)
+
+Desde [GitHub Releases](https://github.com/victoraranguren/ferrum-files/releases):
+
+**Debian, Ubuntu, Linux Mint, Pop!_OS (`.deb`):**
+
+```bash
+curl -fLO "https://github.com/victoraranguren/ferrum-files/releases/download/v0.1.0-beta.1/ferrum-files_0.1.0-beta.1_amd64.deb"
+sudo apt install "./ferrum-files_0.1.0-beta.1_amd64.deb"
+```
+
+**Fedora, Arch y otras distros Linux (`.tar.xz`):**
+
+```bash
+curl -fLO "https://github.com/victoraranguren/ferrum-files/releases/download/v0.1.0-beta.1/ferrum-files_0.1.0-beta.1_linux_x86_64.tar.xz"
+tar -xJf "ferrum-files_0.1.0-beta.1_linux_x86_64.tar.xz"
+cp -r ferrum-files/bin/* ~/.local/bin/
+cp -r ferrum-files/share/* ~/.local/share/
 ```
 
 Una vez instalado:

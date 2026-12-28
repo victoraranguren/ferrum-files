@@ -6,7 +6,7 @@ import { SITE_CONFIG } from "@/core/config/site";
 import { useLocale } from "@/core/i18n/locale-context";
 import { CopyCommandBlock } from "@/shared/components/copy-command-button";
 
-const QUICK_INSTALL_CMD = `git clone ${SITE_CONFIG.githubRepo}.git && cd ferrum-files && bash scripts/install-local.sh`;
+const QUICK_INSTALL_CMD = SITE_CONFIG.installCommand;
 
 export function Hero() {
   const { t } = useLocale();
@@ -41,7 +41,7 @@ export function Hero() {
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <a
-              href="#install"
+              href={SITE_CONFIG.debDownloadUrl}
               className="ferrum-press inline-flex h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-5 text-sm font-medium text-white no-underline hover:bg-[var(--accent-hover)]"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
@@ -49,7 +49,7 @@ export function Hero() {
             </a>
 
             <a
-              href={SITE_CONFIG.githubRepo}
+              href={SITE_CONFIG.githubReleases}
               target="_blank"
               rel="noopener noreferrer"
               className="ferrum-press inline-flex h-11 items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-5 text-sm font-medium text-[var(--text-primary)] no-underline hover:bg-[var(--surface-hover)]"

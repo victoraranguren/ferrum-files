@@ -16,6 +16,20 @@ jobs:
       - run: bun run test
       - run: bun run build
 
+  web:
+    name: Landing Web (Next.js Typecheck, Lint, Build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run lint
+      - run: bun run build
+
   rust:
     name: Rust Backend (Tests & Clippy)
     runs-on: ubuntu-latest
