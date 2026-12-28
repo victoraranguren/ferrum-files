@@ -1,5 +1,9 @@
 import { invokeValidated } from '@/core/ipc/invoke';
 import {
+  DirectoryListingSchema,
+  type DirectoryListing,
+} from '@/shared/types/file-system';
+import {
   DevBloatReportSchema,
   DuplicateScanReportSchema,
   LargeFilesReportSchema,
@@ -9,6 +13,16 @@ import {
   type LargeFilesReport,
   type SystemCachesReport,
 } from '@/features/pc-cleaner/types/cleaner';
+
+export async function listCleanerDirectory(
+  path: string,
+  showHidden: boolean,
+): Promise<DirectoryListing> {
+  return invokeValidated('list_directory', DirectoryListingSchema, {
+    path,
+    showHidden,
+  });
+}
 
 export async function scanDevBloat(rootPath: string): Promise<DevBloatReport> {
   return invokeValidated('scan_dev_bloat', DevBloatReportSchema, { rootPath });

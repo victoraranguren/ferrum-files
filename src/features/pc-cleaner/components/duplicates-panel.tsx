@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { FolderOpen, Loader2, Play, Sparkles, Trash2 } from 'lucide-react';
 import type { DuplicateScanReport } from '@/features/pc-cleaner/types/cleaner';
 import type { FileCategory } from '@/shared/types/file-system';
@@ -11,6 +11,8 @@ interface DuplicatesPanelProps {
   rootPath: string;
   report: DuplicateScanReport | null;
   loading: boolean;
+  selected: ReadonlySet<string>;
+  onChangeSelected: (next: Set<string>) => void;
   onScan: () => void;
   onNavigateToFolder: (path: string) => void;
   onRequestTrash: (paths: string[], labels: string[], estimatedBytes: number) => void;
@@ -20,19 +22,18 @@ export function DuplicatesPanel({
   rootPath,
   report,
   loading,
+  selected,
+  onChangeSelected,
   onScan,
   onNavigateToFolder,
   onRequestTrash,
 }: DuplicatesPanelProps) {
-  const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const toggleFile = (path: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(path)) next.delete(path);
-      else next.add(path);
-      return next;
-    });
+    const next = new Set(selected);
+    if (next.has(path)) next.delete(path);
+    else next.add(path);
+    onChangeSelected(next);
   };
 
   const selectAllCopiesKeepOne = () => {
@@ -42,7 +43,7 @@ export function DuplicatesPanel({
       // Keep the first copy (shortest/oldest sorted path) and select every redundant copy
       group.files.slice(1).forEach((f) => next.add(f.path));
     }
-    setSelected(next);
+    onChangeSelected(next);
   };
 
   const categoryGroups = useMemo(() => {
@@ -101,7 +102,7 @@ export function DuplicatesPanel({
         <button
           type="button"
           onClick={() => {
-            setSelected(new Set());
+            onChangeSelected(new Set());
             onScan();
           }}
           disabled={loading}
@@ -199,7 +200,7 @@ export function DuplicatesPanel({
                     <TriStateCheckbox
                       state={state}
                       onChange={() =>
-                        setSelected((prev) => toggleGroupSelection(prev, group.copyPaths))
+                        onChangeSelected(toggleGroupSelection(selected, group.copyPaths))
                       }
                       ariaLabel={`Seleccionar copias duplicadas de ${meta.label}`}
                     />
@@ -247,9 +248,9 @@ export function DuplicatesPanel({
                           group.files.slice(1).map((f) => f.path),
                         )}
                         onChange={() =>
-                          setSelected((prev) =>
+                          onChangeSelected(
                             toggleGroupSelection(
-                              prev,
+                              selected,
                               group.files.slice(1).map((f) => f.path),
                             ),
                           )

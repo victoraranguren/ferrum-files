@@ -6,6 +6,7 @@ import {
   HardDrive,
   Home,
   Image as ImageIcon,
+  Loader2,
   Monitor,
   Music,
   PieChart,
@@ -21,6 +22,7 @@ interface SidebarProps {
   activePath: string;
   places: PlaceItem[];
   drives: DriveInfo[];
+  cleanerScanning?: boolean;
   onGoHome: () => void;
   onGoCleaner: () => void;
   onNavigate: (path: string) => void;
@@ -64,6 +66,7 @@ export function Sidebar({
   activePath,
   places,
   drives,
+  cleanerScanning = false,
   onGoHome,
   onGoCleaner,
   onNavigate,
@@ -103,7 +106,14 @@ export function Sidebar({
           }}
         >
           <Sparkles className="h-4 w-4 shrink-0" style={{ color: 'var(--warning)' }} aria-hidden="true" />
-          <span>Limpiador PC</span>
+          <span className="flex-1 truncate">Limpiador PC</span>
+          {cleanerScanning ? (
+            <Loader2
+              className="h-3.5 w-3.5 shrink-0 animate-spin"
+              style={{ color: 'var(--warning)' }}
+              aria-label="Escaneando en segundo plano"
+            />
+          ) : null}
         </button>
       </section>
 

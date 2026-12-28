@@ -50,7 +50,7 @@ import {
 } from '@/features/explorer/components/name-prompt-dialog';
 import { StatusBar } from '@/features/explorer/components/status-bar';
 import { FolderProperties, computeDirectorySizes } from '@/features/folder-properties';
-import { PcCleaner } from '@/features/pc-cleaner';
+import { PcCleaner, useCleanerRunning } from '@/features/pc-cleaner';
 import {
   ConfirmTrashDialog,
   type DeleteRequest,
@@ -100,6 +100,7 @@ interface ExplorerProps {
 
 export function Explorer({ initialContext }: ExplorerProps = {}) {
   const { theme, toggleTheme } = useTheme();
+  const cleanerScanning = useCleanerRunning();
   const {
     zoom,
     fontSize,
@@ -1142,6 +1143,7 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
           activePath={activePane.path}
           places={places}
           drives={drives}
+          cleanerScanning={cleanerScanning}
           onGoHome={handleGoHome}
           onGoCleaner={handleGoCleaner}
           onNavigate={navigateActive}
@@ -1170,6 +1172,8 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
             <div className="min-w-0 flex-1 overflow-hidden">
               <PcCleaner
                 defaultRootPath={homePath || '/'}
+                places={places}
+                drives={drives}
                 refreshToken={refreshToken}
                 onNavigateToFolder={navigateActive}
                 onInspectFolder={(path) => setPropertiesModalPath(path)}

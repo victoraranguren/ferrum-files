@@ -1,26 +1,33 @@
-import { useCallback, useEffect, useState } from 'react';
-import { CopyCheck, FolderCode, HardDrive, Sparkles } from 'lucide-react';
+import { useEffect } from 'react';
+import { CopyCheck, FolderCode, HardDrive, Loader2, Sparkles } from 'lucide-react';
+import type { DriveInfo, PlaceItem } from '@/shared/types/file-system';
 import {
-  getSystemCaches,
-  scanDevBloat,
-  scanDuplicates,
-  scanLargeFiles,
-} from '@/features/pc-cleaner/services/cleaner-ipc';
-import type {
-  DevBloatReport,
-  DuplicateScanReport,
-  LargeFilesReport,
-  SystemCachesReport,
-} from '@/features/pc-cleaner/types/cleaner';
+  initScanRoot,
+  loadCaches,
+  runDevScan,
+  runDupScan,
+  runLargeScan,
+  setActiveTab,
+  setMinSizeMb,
+  setScanRoot,
+  setSelectedCachePaths,
+  setSelectedDevPaths,
+  setSelectedDupPaths,
+  setSelectedLargePaths,
+  syncCleanerRefreshToken,
+  useCleanerStore,
+  type CleanerTab,
+} from '@/features/pc-cleaner/hooks/use-cleaner-store';
+import { FolderSelector } from '@/features/pc-cleaner/components/folder-selector';
 import { CleanerOverview } from '@/features/pc-cleaner/components/cleaner-overview';
 import { DevBloatPanel } from '@/features/pc-cleaner/components/dev-bloat-panel';
 import { LargeFilesPanel } from '@/features/pc-cleaner/components/large-files-panel';
 import { DuplicatesPanel } from '@/features/pc-cleaner/components/duplicates-panel';
 
-type CleanerTab = 'caches' | 'dev-bloat' | 'large-files' | 'duplicates';
-
 interface PcCleanerProps {
   defaultRootPath: string;
+  places: PlaceItem[];
+  drives: DriveInfo[];
   refreshToken: number;
   onNavigateToFolder: (path: string) => void;
   onInspectFolder: (path: string) => void;
@@ -30,96 +37,54 @@ interface PcCleanerProps {
 
 export function PcCleaner({
   defaultRootPath,
+  places,
+  drives,
   refreshToken,
   onNavigateToFolder,
   onInspectFolder,
   onOpenFile,
   onRequestTrash,
 }: PcCleanerProps) {
-  const [activeTab, setActiveTab] = useState<CleanerTab>('caches');
-  const [scanRoot, setScanRoot] = useState(defaultRootPath);
-  const [minSizeMb, setMinSizeMb] = useState(100);
-  const [error, setError] = useState<string | null>(null);
-
-  const [cachesReport, setCachesReport] = useState<SystemCachesReport | null>(null);
-  const [loadingCaches, setLoadingCaches] = useState(false);
-
-  const [devReport, setDevReport] = useState<DevBloatReport | null>(null);
-  const [loadingDev, setLoadingDev] = useState(false);
-
-  const [largeReport, setLargeReport] = useState<LargeFilesReport | null>(null);
-  const [loadingLarge, setLoadingLarge] = useState(false);
-
-  const [dupReport, setDupReport] = useState<DuplicateScanReport | null>(null);
-  const [loadingDup, setLoadingDup] = useState(false);
-
-  useEffect(() => {
-    if (!scanRoot && defaultRootPath) {
-      setScanRoot(defaultRootPath);
-    }
-  }, [defaultRootPath, scanRoot]);
-
-  const loadCaches = useCallback(async () => {
-    setLoadingCaches(true);
-    setError(null);
-    try {
-      const data = await getSystemCaches();
-      setCachesReport(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error midiendo cachés');
-    } finally {
-      setLoadingCaches(false);
-    }
-  }, []);
+  const {
+    activeTab,
+    scanRoot,
+    minSizeMb,
+    error,
+    cachesReport,
+    loadingCaches,
+    devReport,
+    loadingDev,
+    largeReport,
+    loadingLarge,
+    dupReport,
+    loadingDup,
+    selectedCachePaths,
+    selectedDevPaths,
+    selectedLargePaths,
+    selectedDupPaths,
+  } = useCleanerStore();
 
   useEffect(() => {
-    void loadCaches();
-  }, [loadCaches, refreshToken]);
+    initScanRoot(defaultRootPath);
+  }, [defaultRootPath]);
 
-  const runDevScan = useCallback(async () => {
-    setLoadingDev(true);
-    setError(null);
-    try {
-      const data = await scanDevBloat(scanRoot || defaultRootPath);
-      setDevReport(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error escaneando Dev Bloat');
-    } finally {
-      setLoadingDev(false);
-    }
-  }, [scanRoot, defaultRootPath]);
+  // Only load caches once on first visit or when refreshToken genuinely advances
+  useEffect(() => {
+    syncCleanerRefreshToken(refreshToken);
+  }, [refreshToken]);
 
-  const runLargeScan = useCallback(async () => {
-    setLoadingLarge(true);
-    setError(null);
-    try {
-      const data = await scanLargeFiles(scanRoot || defaultRootPath, minSizeMb, 150);
-      setLargeReport(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error buscando archivos grandes');
-    } finally {
-      setLoadingLarge(false);
-    }
-  }, [scanRoot, defaultRootPath, minSizeMb]);
+  const effectiveRoot = scanRoot || defaultRootPath;
 
-  const runDupScan = useCallback(async () => {
-    setLoadingDup(true);
-    setError(null);
-    try {
-      const data = await scanDuplicates(scanRoot || defaultRootPath, 1024 * 1024);
-      setDupReport(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error buscando duplicados');
-    } finally {
-      setLoadingDup(false);
-    }
-  }, [scanRoot, defaultRootPath]);
-
-  const tabs: Array<{ id: CleanerTab; label: string; icon: typeof Sparkles }> = [
-    { id: 'caches', label: 'Cachés y Papelera', icon: Sparkles },
-    { id: 'dev-bloat', label: 'Dev Bloat', icon: FolderCode },
-    { id: 'large-files', label: 'Archivos Grandes', icon: HardDrive },
-    { id: 'duplicates', label: 'Duplicados BLAKE3', icon: CopyCheck },
+  const tabs: Array<{
+    id: CleanerTab;
+    label: string;
+    icon: typeof Sparkles;
+    running: boolean;
+  }> = [
+    { id: 'caches', label: 'Cachés y Papelera', icon: Sparkles, running: loadingCaches },
+    { id: 'dev-bloat', label: 'Dev Bloat', icon: FolderCode, running: loadingDev },
+    { id: 'large-files', label: 'Archivos Grandes', icon: HardDrive, running: loadingLarge },
+    { id: 'duplicates', label: 'Duplicados BLAKE3', icon: CopyCheck, running: loadingDup },
   ];
 
   return (
@@ -131,25 +96,16 @@ export function PcCleaner({
               Limpiador Inteligente del PC
             </h1>
             <p className="mt-0.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
-              Motor paralelo en Rust para liberar espacio sin riesgo. Todo pasa primero por confirmación y papelera de Linux.
+              Motor paralelo en Rust para liberar espacio sin riesgo. Los escaneos siguen activos aunque cambies de pestaña.
             </p>
           </div>
 
-          <label className="flex items-center gap-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
-            Carpeta objetivo:
-            <input
-              type="text"
-              value={scanRoot}
-              onChange={(e) => setScanRoot(e.target.value)}
-              placeholder="/home/usuario"
-              className="w-64 rounded-lg border px-2.5 py-1.5 font-mono text-xs"
-              style={{
-                borderColor: 'var(--border-strong)',
-                backgroundColor: 'var(--surface-panel)',
-                color: 'var(--text-primary)',
-              }}
-            />
-          </label>
+          <FolderSelector
+            value={effectiveRoot}
+            places={places}
+            drives={drives}
+            onChange={setScanRoot}
+          />
         </header>
 
         <nav
@@ -173,7 +129,11 @@ export function PcCleaner({
                   color: active ? 'var(--accent-text)' : 'var(--text-primary)',
                 }}
               >
-                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                {tab.running ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
                 {tab.label}
               </button>
             );
@@ -198,7 +158,9 @@ export function PcCleaner({
           <CleanerOverview
             report={cachesReport}
             loading={loadingCaches}
-            onRefresh={() => void loadCaches()}
+            selected={selectedCachePaths}
+            onChangeSelected={setSelectedCachePaths}
+            onRefresh={() => void loadCaches(true)}
             onNavigateToFolder={onNavigateToFolder}
             onInspectFolder={onInspectFolder}
             onRequestTrash={onRequestTrash}
@@ -207,10 +169,12 @@ export function PcCleaner({
 
         {activeTab === 'dev-bloat' ? (
           <DevBloatPanel
-            rootPath={scanRoot || defaultRootPath}
+            rootPath={effectiveRoot}
             report={devReport}
             loading={loadingDev}
-            onScan={() => void runDevScan()}
+            selected={selectedDevPaths}
+            onChangeSelected={setSelectedDevPaths}
+            onScan={() => void runDevScan(defaultRootPath)}
             onNavigateToFolder={onNavigateToFolder}
             onRequestTrash={onRequestTrash}
           />
@@ -218,12 +182,14 @@ export function PcCleaner({
 
         {activeTab === 'large-files' ? (
           <LargeFilesPanel
-            rootPath={scanRoot || defaultRootPath}
+            rootPath={effectiveRoot}
             minSizeMb={minSizeMb}
             onChangeMinSizeMb={setMinSizeMb}
             report={largeReport}
             loading={loadingLarge}
-            onScan={() => void runLargeScan()}
+            selected={selectedLargePaths}
+            onChangeSelected={setSelectedLargePaths}
+            onScan={() => void runLargeScan(defaultRootPath)}
             onNavigateToFolder={onNavigateToFolder}
             onOpenFile={onOpenFile}
             onRequestTrash={onRequestTrash}
@@ -232,10 +198,12 @@ export function PcCleaner({
 
         {activeTab === 'duplicates' ? (
           <DuplicatesPanel
-            rootPath={scanRoot || defaultRootPath}
+            rootPath={effectiveRoot}
             report={dupReport}
             loading={loadingDup}
-            onScan={() => void runDupScan()}
+            selected={selectedDupPaths}
+            onChangeSelected={setSelectedDupPaths}
+            onScan={() => void runDupScan(defaultRootPath)}
             onNavigateToFolder={onNavigateToFolder}
             onRequestTrash={onRequestTrash}
           />

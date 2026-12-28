@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { FolderOpen, PieChart, Trash2 } from 'lucide-react';
 import type { SystemCachesReport } from '@/features/pc-cleaner/types/cleaner';
 import { TriStateCheckbox } from '@/shared/components/tri-state-checkbox';
@@ -8,6 +8,8 @@ import { formatBytes } from '@/shared/lib/format';
 interface CleanerOverviewProps {
   report: SystemCachesReport | null;
   loading: boolean;
+  selected: ReadonlySet<string>;
+  onChangeSelected: (next: Set<string>) => void;
   onRefresh: () => void;
   onNavigateToFolder: (path: string) => void;
   onInspectFolder: (path: string) => void;
@@ -17,12 +19,13 @@ interface CleanerOverviewProps {
 export function CleanerOverview({
   report,
   loading,
+  selected,
+  onChangeSelected,
   onRefresh,
   onNavigateToFolder,
   onInspectFolder,
   onRequestTrash,
 }: CleanerOverviewProps) {
-  const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const safeTargets = useMemo(
     () => (report?.targets ?? []).filter((t) => t.safeToClean && t.bytes > 0),
@@ -40,12 +43,10 @@ export function CleanerOverview({
   }, [safeTargets, selected]);
 
   const toggleTarget = (path: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(path)) next.delete(path);
-      else next.add(path);
-      return next;
-    });
+    const next = new Set(selected);
+    if (next.has(path)) next.delete(path);
+    else next.add(path);
+    onChangeSelected(next);
   };
 
   if (loading && !report) {
@@ -97,7 +98,7 @@ export function CleanerOverview({
             >
               <TriStateCheckbox
                 state={getGroupSelectionState(selected, safePaths)}
-                onChange={() => setSelected((prev) => toggleGroupSelection(prev, safePaths))}
+                onChange={() => onChangeSelected(toggleGroupSelection(selected, safePaths))}
                 ariaLabel="Seleccionar todos los cachés seguros"
               />
               <span>Seleccionar todos los seguros ({safePaths.length})</span>
@@ -125,7 +126,7 @@ export function CleanerOverview({
           <button
             type="button"
             onClick={() => {
-              setSelected(new Set());
+              onChangeSelected(new Set());
               onRefresh();
             }}
             disabled={loading}

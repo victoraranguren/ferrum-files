@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { FolderOpen, Loader2, Play, Trash2 } from 'lucide-react';
 import type { DevBloatReport } from '@/features/pc-cleaner/types/cleaner';
 import { TriStateCheckbox } from '@/shared/components/tri-state-checkbox';
@@ -9,6 +9,8 @@ interface DevBloatPanelProps {
   rootPath: string;
   report: DevBloatReport | null;
   loading: boolean;
+  selected: ReadonlySet<string>;
+  onChangeSelected: (next: Set<string>) => void;
   onScan: () => void;
   onNavigateToFolder: (path: string) => void;
   onRequestTrash: (paths: string[], labels: string[], estimatedBytes: number) => void;
@@ -18,24 +20,23 @@ export function DevBloatPanel({
   rootPath,
   report,
   loading,
+  selected,
+  onChangeSelected,
   onScan,
   onNavigateToFolder,
   onRequestTrash,
 }: DevBloatPanelProps) {
-  const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const toggleItem = (path: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(path)) next.delete(path);
-      else next.add(path);
-      return next;
-    });
+    const next = new Set(selected);
+    if (next.has(path)) next.delete(path);
+    else next.add(path);
+    onChangeSelected(next);
   };
 
   const selectStale = (minDays: number) => {
     if (!report) return;
-    setSelected(
+    onChangeSelected(
       new Set(report.items.filter((i) => i.daysSinceTouch >= minDays).map((i) => i.path)),
     );
   };
@@ -89,7 +90,7 @@ export function DevBloatPanel({
         <button
           type="button"
           onClick={() => {
-            setSelected(new Set());
+            onChangeSelected(new Set());
             onScan();
           }}
           disabled={loading}
@@ -141,7 +142,7 @@ export function DevBloatPanel({
               </button>
               <button
                 type="button"
-                onClick={() => setSelected(new Set(report.items.map((i) => i.path)))}
+                onClick={() => onChangeSelected(new Set(report.items.map((i) => i.path)))}
                 className="ferrum-btn ferrum-hoverable rounded-lg border px-2.5 py-1 text-xs"
                 style={{
                   borderColor: 'var(--border-subtle)',
@@ -194,7 +195,7 @@ export function DevBloatPanel({
                   >
                     <TriStateCheckbox
                       state={state}
-                      onChange={() => setSelected((prev) => toggleGroupSelection(prev, group.paths))}
+                      onChange={() => onChangeSelected(toggleGroupSelection(selected, group.paths))}
                       ariaLabel={`Seleccionar todos los ${group.kind}`}
                     />
                     <span
@@ -234,7 +235,7 @@ export function DevBloatPanel({
                     <th className="w-9 px-3 py-2.5">
                       <TriStateCheckbox
                         state={getGroupSelectionState(selected, allPaths)}
-                        onChange={() => setSelected((prev) => toggleGroupSelection(prev, allPaths))}
+                        onChange={() => onChangeSelected(toggleGroupSelection(selected, allPaths))}
                         ariaLabel="Seleccionar todos los artefactos Dev Bloat"
                       />
                     </th>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { ExternalLink, FolderOpen, Loader2, Play, Trash2 } from 'lucide-react';
 import type { LargeFilesReport } from '@/features/pc-cleaner/types/cleaner';
 import type { FileCategory } from '@/shared/types/file-system';
@@ -18,6 +18,8 @@ interface LargeFilesPanelProps {
   onChangeMinSizeMb: (mb: number) => void;
   report: LargeFilesReport | null;
   loading: boolean;
+  selected: ReadonlySet<string>;
+  onChangeSelected: (next: Set<string>) => void;
   onScan: () => void;
   onNavigateToFolder: (path: string) => void;
   onOpenFile: (path: string) => void;
@@ -32,20 +34,19 @@ export function LargeFilesPanel({
   onChangeMinSizeMb,
   report,
   loading,
+  selected,
+  onChangeSelected,
   onScan,
   onNavigateToFolder,
   onOpenFile,
   onRequestTrash,
 }: LargeFilesPanelProps) {
-  const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const togglePath = (path: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(path)) next.delete(path);
-      else next.add(path);
-      return next;
-    });
+    const next = new Set(selected);
+    if (next.has(path)) next.delete(path);
+    else next.add(path);
+    onChangeSelected(next);
   };
 
   const allPaths = useMemo(() => report?.items.map((i) => i.path) ?? [], [report]);
@@ -118,7 +119,7 @@ export function LargeFilesPanel({
           <button
             type="button"
             onClick={() => {
-              setSelected(new Set());
+              onChangeSelected(new Set());
               onScan();
             }}
             disabled={loading}
@@ -199,7 +200,7 @@ export function LargeFilesPanel({
                   >
                     <TriStateCheckbox
                       state={state}
-                      onChange={() => setSelected((prev) => toggleGroupSelection(prev, group.paths))}
+                      onChange={() => onChangeSelected(toggleGroupSelection(selected, group.paths))}
                       ariaLabel={`Seleccionar todos los archivos de ${meta.label}`}
                     />
                     <span
@@ -239,7 +240,7 @@ export function LargeFilesPanel({
                     <th className="w-9 px-3 py-2.5">
                       <TriStateCheckbox
                         state={getGroupSelectionState(selected, allPaths)}
-                        onChange={() => setSelected((prev) => toggleGroupSelection(prev, allPaths))}
+                        onChange={() => onChangeSelected(toggleGroupSelection(selected, allPaths))}
                         ariaLabel="Seleccionar todos los archivos grandes"
                       />
                     </th>

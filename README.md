@@ -46,10 +46,10 @@ Para instalar sin `sudo` usando el `.tar.xz` portable en `~/.local/bin/ferrum`:
 curl -fsSL https://raw.githubusercontent.com/victoraranguren/ferrum-files/main/install.sh | bash -s -- --user
 ```
 
-### Descarga directa (Beta `v0.1.0-beta.2`)
+### Descarga directa (Beta `v0.1.0-beta.3`)
 
-- **Debian / Ubuntu:** [`ferrum-files_0.1.0-beta.2_amd64.deb`](https://github.com/victoraranguren/ferrum-files/releases/download/v0.1.0-beta.2/ferrum-files_0.1.0-beta.2_amd64.deb)
-- **Linux genérico (Fedora, Arch, etc.):** [`ferrum-files_0.1.0-beta.2_linux_x86_64.tar.xz`](https://github.com/victoraranguren/ferrum-files/releases/download/v0.1.0-beta.2/ferrum-files_0.1.0-beta.2_linux_x86_64.tar.xz)
+- **Debian / Ubuntu:** [`ferrum-files_0.1.0-beta.3_amd64.deb`](https://github.com/victoraranguren/ferrum-files/releases/download/v0.1.0-beta.3/ferrum-files_0.1.0-beta.3_amd64.deb)
+- **Linux genérico (Fedora, Arch, etc.):** [`ferrum-files_0.1.0-beta.3_linux_x86_64.tar.xz`](https://github.com/victoraranguren/ferrum-files/releases/download/v0.1.0-beta.3/ferrum-files_0.1.0-beta.3_linux_x86_64.tar.xz)
 
 ### Integración con navegadores (Portal `FileChooser` y "Mostrar en carpeta")
 
