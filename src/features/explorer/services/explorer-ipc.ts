@@ -1,0 +1,98 @@
+import { z } from 'zod';
+import { invokeValidated } from '@/core/ipc/invoke';
+import {
+  BatchOpResultSchema,
+  DirectoryListingSchema,
+  FileEntrySchema,
+  PlacesSummarySchema,
+  UndoResultSchema,
+  type BatchOpResult,
+  type DirectoryListing,
+  type FileEntry,
+  type PlacesSummary,
+  type UndoResult,
+} from '@/shared/types/file-system';
+
+export async function getStartupPath(): Promise<string | null> {
+  return invokeValidated('get_startup_path', z.string().nullable());
+}
+
+export async function getPlacesAndDrives(): Promise<PlacesSummary> {
+  return invokeValidated('get_places_and_drives', PlacesSummarySchema);
+}
+
+export async function listDirectory(
+  path: string,
+  showHidden: boolean,
+): Promise<DirectoryListing> {
+  return invokeValidated('list_directory', DirectoryListingSchema, {
+    path,
+    showHidden,
+  });
+}
+
+export async function createFolder(parent: string, name: string): Promise<FileEntry> {
+  return invokeValidated('create_folder', FileEntrySchema, { parent, name });
+}
+
+export async function createFile(parent: string, name: string): Promise<FileEntry> {
+  return invokeValidated('create_file', FileEntrySchema, { parent, name });
+}
+
+export async function renameItem(path: string, newName: string): Promise<FileEntry> {
+  return invokeValidated('rename_item', FileEntrySchema, { path, newName });
+}
+
+export async function copyItems(
+  sources: string[],
+  destinationDir: string,
+): Promise<BatchOpResult> {
+  return invokeValidated('copy_items', BatchOpResultSchema, {
+    sources,
+    destinationDir,
+  });
+}
+
+export async function moveItems(
+  sources: string[],
+  destinationDir: string,
+): Promise<BatchOpResult> {
+  return invokeValidated('move_items', BatchOpResultSchema, {
+    sources,
+    destinationDir,
+  });
+}
+
+export async function trashItems(paths: string[]): Promise<BatchOpResult> {
+  return invokeValidated('trash_items', BatchOpResultSchema, { paths });
+}
+
+export async function deleteItemsPermanently(paths: string[]): Promise<BatchOpResult> {
+  return invokeValidated('delete_items_permanently', BatchOpResultSchema, { paths });
+}
+
+export async function undoLastAction(): Promise<UndoResult> {
+  return invokeValidated('undo_last_action', UndoResultSchema);
+}
+
+export async function openItem(path: string): Promise<void> {
+  await invokeValidated('open_item', z.null().or(z.undefined()), { path });
+}
+
+export async function openInTerminal(path: string): Promise<void> {
+  await invokeValidated('open_in_terminal', z.null().or(z.undefined()), { path });
+}
+
+export async function searchDirectory(
+  root: string,
+  query: string,
+  showHidden: boolean,
+  maxResults = 200,
+): Promise<FileEntry[]> {
+  return invokeValidated('search_directory', z.array(FileEntrySchema), {
+    root,
+    query,
+    showHidden,
+    maxResults,
+  });
+}

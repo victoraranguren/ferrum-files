@@ -1,0 +1,226 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  /* Authentic Ferrum Files palette mapped via CSS light-dark() */
+  --surface-canvas: light-dark(#ffffff, #0a0b0e);
+  --surface-base: light-dark(#f4f6fa, #101217);
+  --surface-panel: light-dark(#f8f9fc, #14171e);
+  --surface-card: light-dark(#ffffff, #161a22);
+  --surface-elevated: light-dark(#ffffff, #1b202b);
+  --surface-code: light-dark(#f1f4f9, #0e1117);
+  --surface-hover: light-dark(#eef2f8, #1d222e);
+  --surface-selected: light-dark(rgba(37, 99, 235, 0.1), rgba(59, 130, 246, 0.16));
+
+  --border-subtle: light-dark(rgba(15, 23, 42, 0.09), rgba(255, 255, 255, 0.08));
+  --border-strong: light-dark(rgba(15, 23, 42, 0.18), rgba(255, 255, 255, 0.16));
+
+  --text-primary: light-dark(#0f172a, #f3f5f8);
+  --text-secondary: light-dark(#475569, #a6afbf);
+  --text-muted: light-dark(#64748b, #7b869a);
+
+  --accent: light-dark(#2563eb, #3b82f6);
+  --accent-hover: light-dark(#1d4ed8, #2563eb);
+  --accent-text: light-dark(#1d4ed8, #60a5fa);
+
+  /* Signature 3-color storage breakdown accents */
+  --cat-build: light-dark(#ea580c, #f97316);
+  --cat-video: light-dark(#7c3aed, #a78bfa);
+  --cat-code: light-dark(#059669, #34d399);
+  --cat-archive: light-dark(#d97706, #fbbf24);
+  --cat-docs: light-dark(#0284c7, #38bdf8);
+
+  --danger: light-dark(#dc2626, #ef4444);
+  --success: light-dark(#059669, #10b981);
+  --warning: light-dark(#ea580c, #f97316);
+
+  --scrollbar-thumb: light-dark(#cbd5e1, #3f4656);
+  --scrollbar-track: transparent;
+}
+
+/* Reflect meta[name="color-scheme"] override in CSS (Modern Web Guidance) */
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+}
+
+/* Show/hide theme toggle icons purely via color-scheme state without layout jump */
+.theme-icon-light {
+  display: none;
+}
+
+.theme-icon-dark {
+  display: inline-flex;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-icon-light {
+    display: inline-flex;
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-icon-dark {
+    display: none;
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-icon-light {
+  display: inline-flex;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-icon-dark {
+  display: none;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) .theme-icon-light {
+  display: none;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) .theme-icon-dark {
+  display: inline-flex;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--surface-canvas);
+  color: var(--text-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  margin: 0;
+  background-color: var(--surface-canvas);
+  color: var(--text-primary);
+  font-family: "Inter", "Cantarell", "Noto Sans", system-ui, -apple-system, sans-serif;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  accent-color: var(--accent);
+}
+
+code,
+pre,
+kbd,
+.font-mono {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Text layout and legibility (Modern Web Guidance) */
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+}
+
+p,
+li {
+  text-wrap: pretty;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Accessible focus outlines */
+a:focus-visible,
+button:focus-visible,
+[tabindex="0"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Tactile button feedback */
+.ferrum-press {
+  transition: transform 160ms var(--ease-out), background-color 140ms ease, border-color 140ms ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ferrum-press:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
+
+/* Accessible tabs with non-color-only indicator (WCAG 1.4.1 & Forced Colors Mode safe) */
+.ferrum-tab {
+  position: relative;
+}
+
+.ferrum-tab[aria-selected="true"] {
+  color: var(--text-primary);
+}
+
+.ferrum-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 2px solid var(--accent);
+}
+
+/* Copy command status live region: opacity-only so screen readers always announce */
+.copy-status {
+  opacity: 0;
+  transition: opacity 160ms var(--ease-out);
+}
+
+.copy-trigger[data-copied] .icon-copy {
+  display: none;
+}
+
+.copy-trigger[data-copied] .icon-check {
+  display: block;
+}
+
+.copy-trigger[data-copied] + .copy-status,
+.copy-trigger[data-failed] + .copy-status {
+  opacity: 1;
+}
+
+.copy-trigger[data-failed] {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* Custom thin scrollbars */
+.ferrum-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+  .ferrum-scroll {
+    scrollbar-width: auto;
+  }
+  .ferrum-scroll::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .ferrum-scroll::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+  }
+  .ferrum-scroll::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+}
+
+/* Subtle architectural grid background for hero */
+.hero-grid {
+  background-image:
+    linear-gradient(to right, var(--border-subtle) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--border-subtle) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 0%, black 20%, transparent 100%);
+}

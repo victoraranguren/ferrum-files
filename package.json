@@ -1,0 +1,44 @@
+{
+  "name": "ferrum-files",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Explorador de archivos y limpiador de PC en Rust + Tauri v2 inspirado en Dolphin y Windows 11",
+  "license": "MIT",
+  "author": "Victor Aranguren",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/victoraranguren/ferrum-files.git"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build",
+    "tauri:build:deb": "tauri build --bundles deb",
+    "install:local": "bash scripts/install-local.sh",
+    "uninstall:local": "bash scripts/uninstall-local.sh",
+    "test": "vitest run",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.5.0",
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "zod": "^3.24.4"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.7",
+    "@tauri-apps/cli": "^2.5.0",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.5.0",
+    "tailwindcss": "^4.1.7",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.4"
+  }
+}

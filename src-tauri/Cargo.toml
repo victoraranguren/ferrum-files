@@ -1,0 +1,48 @@
+[package]
+name = "ferrum-files"
+version = "0.1.0"
+description = "Explorador de archivos y limpiador de disco ultrarrápido en Rust"
+authors = ["Victor Aranguren <victoraranguren.dev@gmail.com>"]
+license = "MIT"
+repository = "https://github.com/victoraranguren/ferrum-files"
+homepage = "https://github.com/victoraranguren/ferrum-files"
+keywords = ["file-manager", "linux", "disk-analyzer", "cleaner", "tauri"]
+edition = "2021"
+rust-version = "1.82"
+default-run = "ferrum"
+
+[[bin]]
+name = "ferrum"
+path = "src/main.rs"
+
+[lib]
+name = "ferrum_files_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "fs"] }
+jwalk = "0.8"
+rayon = "1.10"
+blake3 = "1.8"
+sysinfo = "0.33"
+trash = "5"
+dirs = "6"
+open = "5"
+chrono = { version = "0.4", features = ["serde"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

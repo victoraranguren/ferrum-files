@@ -1,0 +1,300 @@
+@import "tailwindcss";
+
+@theme {
+  --text-2xs: 0.75rem;
+  --text-2xs--line-height: 1.35;
+}
+
+:root {
+  color-scheme: dark light;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  /* Scalable typography driven by --app-font-size (11px..20px, default 14px) */
+  --app-font-size: 14px;
+  --text-2xs: calc(var(--app-font-size) * 0.85);
+  --text-2xs--line-height: 1.35;
+  --text-xs: var(--app-font-size);
+  --text-xs--line-height: 1.42;
+  --text-sm: calc(var(--app-font-size) * 1.1);
+  --text-sm--line-height: 1.4;
+  --text-base: calc(var(--app-font-size) * 1.2);
+  --text-base--line-height: 1.45;
+  --text-lg: calc(var(--app-font-size) * 1.4);
+  --text-lg--line-height: 1.28;
+  --text-2xl: calc(var(--app-font-size) * 1.75);
+  --text-2xl--line-height: 1.2;
+
+  /* Dark palette: deep clean canvas (no washed-out gray on file listings) */
+  --surface-canvas-dark: #0a0b0e;
+  --surface-base-dark: #101217;
+  --surface-panel-dark: #14171e;
+  --surface-card-dark: #181c24;
+  --surface-elevated-dark: #171b23;
+  --surface-hover-dark: #1d222d;
+  --surface-selected-dark: rgba(59, 130, 246, 0.16);
+  --border-subtle-dark: rgba(255, 255, 255, 0.07);
+  --border-strong-dark: rgba(255, 255, 255, 0.15);
+  --text-primary-dark: #f3f5f8;
+  --text-secondary-dark: #a6afbf;
+  --text-muted-dark: #747e91;
+  --accent-dark: #3b82f6;
+  --accent-text-dark: #60a5fa;
+  --danger-dark: #ef4444;
+  --warning-dark: #f97316;
+  --success-dark: #10b981;
+  --scrollbar-thumb-dark: #3f4656;
+  --scrollbar-track-dark: transparent;
+
+  /* Light palette: pure white file listing canvas + soft Mica chrome */
+  --surface-canvas-light: #ffffff;
+  --surface-base-light: #eef1f6;
+  --surface-panel-light: #f8f9fb;
+  --surface-card-light: #f8fafc;
+  --surface-elevated-light: #ffffff;
+  --surface-hover-light: #f1f5f9;
+  --surface-selected-light: rgba(37, 99, 235, 0.1);
+  --border-subtle-light: rgba(15, 23, 42, 0.08);
+  --border-strong-light: rgba(15, 23, 42, 0.16);
+  --text-primary-light: #0f172a;
+  --text-secondary-light: #475569;
+  --text-muted-light: #64748b;
+  --accent-light: #2563eb;
+  --accent-text-light: #1d4ed8;
+  --danger-light: #dc2626;
+  --warning-light: #ea580c;
+  --success-light: #059669;
+  --scrollbar-thumb-light: #cbd5e1;
+  --scrollbar-track-light: transparent;
+
+  /* Default resolved tokens (dark by default, overridden by data-theme="light") */
+  --surface-canvas: var(--surface-canvas-dark);
+  --surface-base: var(--surface-base-dark);
+  --surface-panel: var(--surface-panel-dark);
+  --surface-card: var(--surface-card-dark);
+  --surface-elevated: var(--surface-elevated-dark);
+  --surface-hover: var(--surface-hover-dark);
+  --surface-selected: var(--surface-selected-dark);
+  --border-subtle: var(--border-subtle-dark);
+  --border-strong: var(--border-strong-dark);
+  --text-primary: var(--text-primary-dark);
+  --text-secondary: var(--text-secondary-dark);
+  --text-muted: var(--text-muted-dark);
+  --accent: var(--accent-dark);
+  --accent-text: var(--accent-text-dark);
+  --danger: var(--danger-dark);
+  --warning: var(--warning-dark);
+  --success: var(--success-dark);
+  --scrollbar-thumb: var(--scrollbar-thumb-dark);
+  --scrollbar-track: var(--scrollbar-track-dark);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --surface-canvas: var(--surface-canvas-light);
+  --surface-base: var(--surface-base-light);
+  --surface-panel: var(--surface-panel-light);
+  --surface-card: var(--surface-card-light);
+  --surface-elevated: var(--surface-elevated-light);
+  --surface-hover: var(--surface-hover-light);
+  --surface-selected: var(--surface-selected-light);
+  --border-subtle: var(--border-subtle-light);
+  --border-strong: var(--border-strong-light);
+  --text-primary: var(--text-primary-light);
+  --text-secondary: var(--text-secondary-light);
+  --text-muted: var(--text-muted-light);
+  --accent: var(--accent-light);
+  --accent-text: var(--accent-text-light);
+  --danger: var(--danger-light);
+  --warning: var(--warning-light);
+  --success: var(--success-light);
+  --scrollbar-thumb: var(--scrollbar-thumb-light);
+  --scrollbar-track: var(--scrollbar-track-light);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: var(--surface-canvas);
+  color: var(--text-primary);
+  font-family: "Inter", "Cantarell", "Noto Sans", system-ui, -apple-system, sans-serif;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  accent-color: var(--accent);
+}
+
+body {
+  font-size: var(--app-font-size);
+}
+
+input,
+textarea,
+[data-selectable="true"] {
+  user-select: text;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom scrollbars following Modern Web Guidance */
+.ferrum-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+  .ferrum-scroll {
+    scrollbar-width: auto;
+  }
+
+  .ferrum-scroll::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .ferrum-scroll::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+  }
+
+  .ferrum-scroll::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+}
+
+/* Interactive press feedback (Emil design engineering) */
+.ferrum-btn {
+  min-inline-size: 28px;
+  min-block-size: 28px;
+  transition: transform 160ms var(--ease-out), background-color 120ms ease, border-color 120ms ease;
+}
+
+.ferrum-btn:active:not([aria-disabled="true"]):not(:disabled) {
+  transform: scale(0.97);
+}
+
+.ferrum-btn:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ferrum-btn[aria-disabled="true"],
+.ferrum-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.ferrum-btn[aria-pressed="true"] {
+  background-color: var(--surface-selected);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ferrum-hoverable:hover {
+    background-color: var(--surface-hover);
+  }
+}
+
+/* Compact range slider matching palette */
+.ferrum-range {
+  height: 4px;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+
+/* Popover entrance from trigger origin */
+.ferrum-popover {
+  transform-origin: top right;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ferrum-popover {
+    animation: popover-enter 160ms var(--ease-out);
+  }
+}
+
+@keyframes popover-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* Native <dialog> following Modern Web Guidance */
+dialog.ferrum-dialog {
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background-color: var(--surface-elevated);
+  color: var(--text-primary);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+  max-width: min(92vw, 760px);
+  max-height: 88vh;
+  overflow: hidden;
+}
+
+dialog.ferrum-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.ferrum-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.ferrum-dialog::backdrop {
+  background-color: rgba(8, 10, 14, 0.52);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.ferrum-dialog[open] {
+    animation: dialog-enter 180ms var(--ease-out);
+  }
+}
+
+@keyframes dialog-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ferrum-btn {
+    transition: none;
+  }
+}
