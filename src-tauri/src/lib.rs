@@ -9,6 +9,8 @@ use crate::core::state::AppState;
 use crate::desktop_integration::cli::CliMode;
 use crate::desktop_integration::domain::{PickerRequest, PickerResult, StartupContext};
 use std::fs;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use tauri::{LogicalSize, Manager, WindowEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -65,6 +67,9 @@ pub fn run_with_cli(cli_mode: CliMode) {
         .map(|req| format!("{} - Ferrum Files", req.title))
         .unwrap_or_else(|| "Ferrum Files".to_string());
     let close_response_path = picker_response_path.clone();
+    let global_menu_shutdown: Arc<Mutex<Option<Arc<AtomicBool>>>> = Arc::new(Mutex::new(None));
+    let global_menu_shutdown_setup = Arc::clone(&global_menu_shutdown);
+    let global_menu_shutdown_event = Arc::clone(&global_menu_shutdown);
 
     tauri::Builder::default()
         .manage(AppState::new(startup_context, picker_response_path))
@@ -79,6 +84,19 @@ pub fn run_with_cli(cli_mode: CliMode) {
                 desktop_integration::dbus_filemanager::spawn_filemanager_dbus_service(
                     app.handle().clone(),
                 );
+                if let Some(window) = app.get_webview_window("main") {
+                    if let Some(xid) =
+                        desktop_integration::global_menu::extract_x11_window_id(&window)
+                    {
+                        let flag = desktop_integration::global_menu::spawn_global_menu_service(
+                            app.handle().clone(),
+                            xid,
+                        );
+                        if let Ok(mut slot) = global_menu_shutdown_setup.lock() {
+                            *slot = Some(flag);
+                        }
+                    }
+                }
             }
             Ok(())
         })
@@ -101,6 +119,40 @@ pub fn run_with_cli(cli_mode: CliMode) {
                         }
                     }
                 }
+            } else if window.label() == "main" {
+                match event {
+                    WindowEvent::Destroyed => {
+                        if let Ok(mut slot) = global_menu_shutdown_event.lock() {
+                            if let Some(flag) = slot.take() {
+                                flag.store(true, Ordering::Relaxed);
+                            }
+                        }
+                    }
+                    WindowEvent::Focused(true) | WindowEvent::Resized(_) => {
+                        // Fallback if the GTK/X11 window was not realized yet during setup().
+                        if let Ok(mut slot) = global_menu_shutdown_event.lock() {
+                            if slot.is_none() {
+                                if let Some(webview_window) =
+                                    window.app_handle().get_webview_window("main")
+                                {
+                                    if let Some(xid) =
+                                        desktop_integration::global_menu::extract_x11_window_id(
+                                            &webview_window,
+                                        )
+                                    {
+                                        let flag =
+                                            desktop_integration::global_menu::spawn_global_menu_service(
+                                                window.app_handle().clone(),
+                                                xid,
+                                            );
+                                        *slot = Some(flag);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    _ => {}
+                }
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -110,6 +162,7 @@ pub fn run_with_cli(cli_mode: CliMode) {
             desktop_integration::commands::read_system_clipboard_files,
             filesystem::commands::get_startup_path,
             filesystem::commands::get_places_and_drives,
+            filesystem::commands::resolve_path_target,
             filesystem::commands::list_directory,
             filesystem::commands::create_folder,
             filesystem::commands::create_file,

@@ -2,7 +2,7 @@ use crate::core::error::{FerrumError, FerrumResult};
 use crate::core::state::{AppState, UndoAction};
 use crate::filesystem::domain::{
     BatchOpResult, BreadcrumbSegment, DirectoryListing, DriveInfo, FileEntry, PlaceItem,
-    PlacesSummary, UndoResult,
+    PlacesSummary, ResolvedPathTarget, UndoResult,
 };
 use crate::shared::file_category::{classify_extension, is_dev_build_segment, FileCategory};
 use crate::shared::path_utils::{
@@ -251,6 +251,76 @@ pub fn entry_from_path(path: &Path) -> FerrumResult<FileEntry> {
         category,
         readonly: meta.permissions().readonly(),
     })
+}
+
+pub fn resolve_path_target(raw_path: &str, base_dir: Option<&str>) -> ResolvedPathTarget {
+    let trimmed = raw_path.trim();
+    let candidate = if trimmed.is_empty() {
+        base_dir
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from)
+            .or_else(dirs::home_dir)
+            .unwrap_or_else(|| PathBuf::from("/"))
+    } else if trimmed.starts_with("file://") {
+        crate::desktop_integration::uri::file_uri_to_path(trimmed)
+            .unwrap_or_else(|| PathBuf::from(trimmed))
+    } else {
+        let expanded = if trimmed == "~" {
+            dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"))
+        } else if let Some(rest) = trimmed.strip_prefix("~/") {
+            dirs::home_dir()
+                .unwrap_or_else(|| PathBuf::from("/"))
+                .join(rest)
+        } else {
+            PathBuf::from(trimmed)
+        };
+
+        if expanded.is_relative() {
+            if let Some(base) = base_dir.map(str::trim).filter(|s| !s.is_empty()) {
+                Path::new(base).join(expanded)
+            } else {
+                expanded
+            }
+        } else {
+            expanded
+        }
+    };
+
+    let final_path = if candidate.exists() {
+        fs::canonicalize(&candidate).unwrap_or(candidate)
+    } else {
+        candidate
+    };
+
+    let exists = final_path.exists();
+    let is_dir = exists && final_path.is_dir();
+
+    let (parent_path, parent_exists) = match final_path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => {
+            if parent.is_dir() {
+                let canonical_parent =
+                    fs::canonicalize(parent).unwrap_or_else(|_| parent.to_path_buf());
+                (Some(canonical_parent.display().to_string()), true)
+            } else {
+                (Some(parent.display().to_string()), false)
+            }
+        }
+        _ => (None, false),
+    };
+
+    let file_name = final_path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string());
+
+    ResolvedPathTarget {
+        exists,
+        is_dir,
+        path: final_path.display().to_string(),
+        parent_path,
+        file_name,
+        parent_exists,
+    }
 }
 
 pub fn list_directory(raw_path: &str, show_hidden: bool) -> FerrumResult<DirectoryListing> {
@@ -810,5 +880,59 @@ mod tests {
             Some(canonical.display().to_string())
         );
         assert_eq!(resolve_startup_path_arg("--help"), None);
+    }
+
+    #[test]
+    fn resolves_directory_file_relative_and_missing_targets() {
+        let dir = tempdir().expect("create tempdir");
+        let root = fs::canonicalize(dir.path()).expect("canonical root");
+        let sub = root.join("projects");
+        fs::create_dir_all(&sub).expect("mkdir sub");
+        let file = sub.join("report.pdf");
+        fs::write(&file, b"data").expect("write file");
+
+        // Existing directory
+        let dir_target = resolve_path_target(&sub.display().to_string(), None);
+        assert!(dir_target.exists);
+        assert!(dir_target.is_dir);
+        assert_eq!(dir_target.path, sub.display().to_string());
+
+        // Existing file
+        let file_target = resolve_path_target(&file.display().to_string(), None);
+        assert!(file_target.exists);
+        assert!(!file_target.is_dir);
+        assert_eq!(file_target.parent_path, Some(sub.display().to_string()));
+        assert_eq!(file_target.file_name, Some("report.pdf".to_string()));
+        assert!(file_target.parent_exists);
+
+        // Relative path against base_dir
+        let rel_target =
+            resolve_path_target("projects/report.pdf", Some(&root.display().to_string()));
+        assert!(rel_target.exists);
+        assert!(!rel_target.is_dir);
+        assert_eq!(rel_target.path, file.display().to_string());
+
+        // Missing file inside existing parent
+        let missing_in_parent =
+            resolve_path_target(&sub.join("partial").display().to_string(), None);
+        assert!(!missing_in_parent.exists);
+        assert!(!missing_in_parent.is_dir);
+        assert!(missing_in_parent.parent_exists);
+        assert_eq!(
+            missing_in_parent.parent_path,
+            Some(sub.display().to_string())
+        );
+        assert_eq!(missing_in_parent.file_name, Some("partial".to_string()));
+
+        // Missing nested path
+        let missing_nested = resolve_path_target(
+            &root
+                .join("no_such_dir/no_such_file.txt")
+                .display()
+                .to_string(),
+            None,
+        );
+        assert!(!missing_nested.exists);
+        assert!(!missing_nested.parent_exists);
     }
 }

@@ -8,6 +8,7 @@ import {
   FolderPlus,
   Home,
   Loader2,
+  Pencil,
   Search,
   X,
 } from 'lucide-react';
@@ -22,10 +23,13 @@ import {
   createPickerFolder,
   getPickerPlaces,
   listPickerDirectory,
+  resolvePickerPath,
+  searchPickerDirectory,
   submitPickerResult,
 } from '@/features/file-picker/services/picker-ipc';
 import { matchesPickerFilter } from '@/features/file-picker/lib/filter-matcher';
 import { FileIcon } from '@/shared/components/file-icon';
+import { useResizableSidebar } from '@/shared/hooks/use-resizable-sidebar';
 import { formatBytes, formatDateShort } from '@/shared/lib/format';
 import { useTheme } from '@/core/theme/use-theme';
 import { useAppearance } from '@/core/appearance/use-appearance';
@@ -60,22 +64,62 @@ export function FilePicker({ request }: FilePickerProps) {
   const [newFolderName, setNewFolderName] = useState('Nueva carpeta');
   const [submitting, setSubmitting] = useState(false);
 
+  const [editingPath, setEditingPath] = useState(false);
+  const [draftPath, setDraftPath] = useState(request.currentFolder ?? '');
+  const [searchResults, setSearchResults] = useState<FileEntry[] | null>(null);
+  const [activeSearchQuery, setActiveSearchQuery] = useState('');
+  const [searching, setSearching] = useState(false);
+
+  const {
+    width: sidebarWidth,
+    isDragging: sidebarDragging,
+    handleProps: sidebarHandleProps,
+  } = useResizableSidebar({
+    storageKey: 'ferrum-picker-sidebar-width',
+    defaultWidth: 192,
+    minWidth: 140,
+    maxWidth: 340,
+  });
+
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const pathInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setDraftPath(currentPath);
+  }, [currentPath]);
+
+  const startEditingPath = useCallback(() => {
+    setDraftPath(currentPath);
+    setEditingPath(true);
+    window.setTimeout(() => {
+      pathInputRef.current?.focus();
+      pathInputRef.current?.select();
+    }, 0);
+  }, [currentPath]);
 
   const activeFilter: PickerFilter | null =
     activeFilterIndex >= 0 ? (request.filters[activeFilterIndex] ?? null) : null;
 
   const loadDir = useCallback(
-    async (targetPath: string, opts?: { pushHistory?: boolean; hiddenOverride?: boolean }) => {
+    async (
+      targetPath: string,
+      opts?: { pushHistory?: boolean; hiddenOverride?: boolean; selectPath?: string | null },
+    ) => {
       const hidden = opts?.hiddenOverride ?? showHidden;
       const push = opts?.pushHistory ?? true;
       setLoading(true);
       setError(null);
+      setSearchResults(null);
+      setActiveSearchQuery('');
       try {
         const result = await listPickerDirectory(targetPath, hidden);
+        const initialSelection =
+          opts?.selectPath && result.entries.some((e) => e.path === opts.selectPath)
+            ? [opts.selectPath]
+            : [];
         setListing(result);
         setCurrentPath(result.path);
-        setSelectedPaths([]);
+        setSelectedPaths(initialSelection);
         if (push) {
           setHistory((prev) => {
             const next = [...prev.slice(0, historyIdx + 1), result.path];
@@ -92,6 +136,79 @@ export function FilePicker({ request }: FilePickerProps) {
     [showHidden, historyIdx],
   );
 
+  const runPickerSearch = useCallback(
+    async (rootPath: string, query: string) => {
+      const clean = query.trim();
+      if (!clean) return;
+      setSearching(true);
+      setError(null);
+      setActiveSearchQuery(clean);
+      setSelectedPaths([]);
+      try {
+        const results = await searchPickerDirectory(rootPath || '/', clean, showHidden, 150);
+        setSearchResults(results);
+      } catch (err) {
+        setSearchResults([]);
+        setError(err instanceof Error ? err.message : 'Error en la búsqueda');
+      } finally {
+        setSearching(false);
+      }
+    },
+    [showHidden],
+  );
+
+  const handlePathSubmit = useCallback(async () => {
+    const trimmed = draftPath.trim();
+    setEditingPath(false);
+    if (!trimmed) return;
+
+    setError(null);
+    try {
+      const resolved = await resolvePickerPath(trimmed, currentPath || undefined);
+      if (resolved.exists && resolved.isDir) {
+        await loadDir(resolved.path, { pushHistory: true });
+        return;
+      }
+
+      if (resolved.exists && !resolved.isDir) {
+        if (resolved.parentPath) {
+          const needsHidden = Boolean(resolved.fileName?.startsWith('.')) && !showHidden;
+          if (needsHidden) {
+            setShowHidden(true);
+          }
+          await loadDir(resolved.parentPath, {
+            pushHistory: true,
+            hiddenOverride: needsHidden ? true : undefined,
+            selectPath: resolved.path,
+          });
+        }
+        if (isSaveMode && resolved.fileName) {
+          setSaveFileName(resolved.fileName);
+        }
+        return;
+      }
+
+      if (resolved.parentExists && resolved.parentPath && resolved.fileName) {
+        if (isSaveMode && trimmed.includes('/')) {
+          await loadDir(resolved.parentPath, { pushHistory: true });
+          setSaveFileName(resolved.fileName);
+          return;
+        }
+        if (trimmed.includes('/')) {
+          await loadDir(resolved.parentPath, { pushHistory: true });
+          await runPickerSearch(resolved.parentPath, resolved.fileName);
+          return;
+        }
+        await runPickerSearch(currentPath || resolved.parentPath, trimmed);
+        return;
+      }
+
+      await runPickerSearch(currentPath || '/', trimmed);
+    } catch {
+      await runPickerSearch(currentPath || '/', trimmed);
+    }
+  }, [draftPath, currentPath, loadDir, showHidden, isSaveMode, runPickerSearch]);
+
   useEffect(() => {
     void getPickerPlaces()
       .then((summary) => {
@@ -107,9 +224,9 @@ export function FilePicker({ request }: FilePickerProps) {
   }, []);
 
   const visibleEntries = useMemo(() => {
-    const entries = listing?.entries ?? [];
-    const q = searchQuery.trim().toLowerCase();
-    return entries
+    const source = searchResults ?? listing?.entries ?? [];
+    const q = searchResults === null ? searchQuery.trim().toLowerCase() : '';
+    return source
       .filter((entry) => {
         if (isFolderMode && !entry.isDir) return false;
         if (!isFolderMode && !matchesPickerFilter(entry, activeFilter)) return false;
@@ -120,7 +237,7 @@ export function FilePicker({ request }: FilePickerProps) {
         if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
         return a.name.localeCompare(b.name, 'es', { numeric: true });
       });
-  }, [listing, searchQuery, isFolderMode, activeFilter]);
+  }, [searchResults, listing, searchQuery, isFolderMode, activeFilter]);
 
   const selectedSet = useMemo(() => new Set(selectedPaths), [selectedPaths]);
 
@@ -236,12 +353,32 @@ export function FilePicker({ request }: FilePickerProps) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (editingPath) {
+          e.preventDefault();
+          setDraftPath(currentPath);
+          setEditingPath(false);
+          return;
+        }
         if (creatingFolder) {
           setCreatingFolder(false);
           return;
         }
+        if (searchResults !== null) {
+          e.preventDefault();
+          setSearchResults(null);
+          setActiveSearchQuery('');
+          return;
+        }
         e.preventDefault();
         void handleCancel();
+        return;
+      }
+      if (
+        ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') ||
+        (e.altKey && e.key.toLowerCase() === 'd')
+      ) {
+        e.preventDefault();
+        startEditingPath();
         return;
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'h') {
@@ -258,15 +395,16 @@ export function FilePicker({ request }: FilePickerProps) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [creatingFolder, handleCancel, showHidden, currentPath, loadDir]);
+  }, [editingPath, creatingFolder, searchResults, handleCancel, startEditingPath, showHidden, currentPath, loadDir]);
 
+  const activeSourceEntries = searchResults ?? listing?.entries ?? [];
   const canConfirm = isSaveMode
     ? saveFileName.trim().length > 0 && currentPath.length > 0
     : isFolderMode
       ? currentPath.length > 0
       : selectedPaths.length > 0 &&
         selectedPaths.every((p) => {
-          const found = listing?.entries.find((e) => e.path === p);
+          const found = activeSourceEntries.find((e) => e.path === p);
           return found ? !found.isDir : true;
         });
 
@@ -350,37 +488,95 @@ export function FilePicker({ request }: FilePickerProps) {
             <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
 
-          {/* Breadcrumbs */}
-          <nav
-            aria-label="Ruta actual"
-            className="ferrum-scroll flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto rounded-md border px-2 py-1 text-xs"
+          {/* Breadcrumbs / Editable Path Bar */}
+          <div
+            onClick={() => {
+              if (!editingPath) {
+                startEditingPath();
+              }
+            }}
+            className="flex min-h-8 min-w-0 flex-1 cursor-text items-center gap-1 overflow-hidden rounded-md border px-2 py-1 text-xs"
             style={{
               backgroundColor: 'var(--surface-canvas)',
-              borderColor: 'var(--border-subtle)',
+              borderColor: editingPath ? 'var(--accent)' : 'var(--border-subtle)',
             }}
           >
-            {(listing?.breadcrumbs ?? []).map((crumb, idx, arr) => (
-              <span key={crumb.path} className="inline-flex shrink-0 items-center">
+            {editingPath ? (
+              <input
+                ref={pathInputRef}
+                type="text"
+                value={draftPath}
+                onChange={(e) => setDraftPath(e.target.value)}
+                onBlur={() => setEditingPath(false)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void handlePathSubmit();
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setDraftPath(currentPath);
+                    setEditingPath(false);
+                  }
+                }}
+                placeholder="/ruta/o/nombre..."
+                aria-label="Ruta escrita o búsqueda"
+                className="w-full bg-transparent font-mono text-xs outline-none"
+                style={{ color: 'var(--text-primary)' }}
+              />
+            ) : (
+              <>
+                <nav
+                  aria-label="Ruta actual"
+                  className="ferrum-scroll flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {(listing?.breadcrumbs ?? []).map((crumb, idx, arr) => (
+                    <span key={crumb.path} className="inline-flex shrink-0 items-center">
+                      <button
+                        type="button"
+                        onClick={() => void loadDir(crumb.path, { pushHistory: true })}
+                        className="ferrum-hoverable rounded px-1.5 py-0.5"
+                        style={{
+                          color: idx === arr.length - 1 ? 'var(--text-primary)' : 'var(--text-secondary)',
+                          fontWeight: idx === arr.length - 1 ? 600 : 400,
+                        }}
+                      >
+                        {crumb.label}
+                      </button>
+                      {idx < arr.length - 1 ? (
+                        <ChevronRight className="h-3 w-3 opacity-40" aria-hidden="true" />
+                      ) : null}
+                    </span>
+                  ))}
+                </nav>
                 <button
                   type="button"
-                  onClick={() => void loadDir(crumb.path, { pushHistory: true })}
-                  className="ferrum-hoverable rounded px-1.5 py-0.5"
-                  style={{
-                    color: idx === arr.length - 1 ? 'var(--text-primary)' : 'var(--text-secondary)',
-                    fontWeight: idx === arr.length - 1 ? 600 : 400,
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    startEditingPath();
                   }}
+                  title="Editar ruta (Ctrl+L)"
+                  aria-label="Editar ruta"
+                  className="ferrum-hoverable inline-flex h-5 w-5 shrink-0 items-center justify-center rounded"
+                  style={{ color: 'var(--text-muted)' }}
                 >
-                  {crumb.label}
+                  <Pencil className="h-3 w-3" aria-hidden="true" />
                 </button>
-                {idx < arr.length - 1 ? (
-                  <ChevronRight className="h-3 w-3 opacity-40" aria-hidden="true" />
-                ) : null}
-              </span>
-            ))}
-          </nav>
+              </>
+            )}
+          </div>
 
-          {/* Quick filter */}
-          <label className="relative flex w-44 items-center">
+          {/* Quick filter + Enter deep search */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (searchQuery.trim()) {
+                void runPickerSearch(currentPath || '/', searchQuery.trim());
+              }
+            }}
+            className="relative flex w-56 items-center"
+          >
             <Search
               className="pointer-events-none absolute left-2.5 h-3.5 w-3.5"
               style={{ color: 'var(--text-muted)' }}
@@ -391,15 +587,31 @@ export function FilePicker({ request }: FilePickerProps) {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filtrar..."
-              className="w-full rounded-md border py-1 pl-8 pr-2 text-xs outline-none"
+              placeholder="Filtrar o Enter para buscar..."
+              aria-label="Filtrar o presionar Enter para buscar"
+              className="w-full rounded-md border py-1 pl-8 pr-7 text-xs outline-none"
               style={{
                 backgroundColor: 'var(--surface-canvas)',
                 borderColor: 'var(--border-subtle)',
                 color: 'var(--text-primary)',
               }}
             />
-          </label>
+            {searchQuery || searchResults !== null ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSearchResults(null);
+                  setActiveSearchQuery('');
+                }}
+                aria-label="Limpiar búsqueda"
+                className="ferrum-hoverable absolute right-1.5 inline-flex h-5 w-5 items-center justify-center rounded"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            ) : null}
+          </form>
 
           <button
             type="button"
@@ -468,44 +680,88 @@ export function FilePicker({ request }: FilePickerProps) {
 
       {/* Body */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        {/* Sidebar */}
-        <aside
-          className="ferrum-scroll hidden w-48 shrink-0 overflow-y-auto border-r p-2.5 sm:block"
-          style={{ backgroundColor: 'var(--surface-base)', borderColor: 'var(--border-subtle)' }}
+        {/* Resizable Sidebar */}
+        <div
+          className="relative hidden h-full shrink-0 sm:flex"
+          style={{ width: `${sidebarWidth}px` }}
         >
-          <p className="px-2 pb-1.5 text-2xs font-semibold uppercase" style={{ color: 'var(--text-muted)' }}>
-            Lugares
-          </p>
-          <ul className="space-y-0.5 text-xs">
-            {places.map((place) => {
-              const active = currentPath === place.path;
-              return (
-                <li key={place.id}>
-                  <button
-                    type="button"
-                    onClick={() => void loadDir(place.path, { pushHistory: true })}
-                    className="ferrum-hoverable flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left"
-                    style={{
-                      backgroundColor: active ? 'var(--surface-selected)' : 'transparent',
-                      color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
-                      fontWeight: active ? 600 : 400,
-                    }}
-                  >
-                    <Home className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{place.label}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </aside>
+          <aside
+            className="ferrum-scroll h-full w-full overflow-y-auto border-r p-2.5"
+            style={{ backgroundColor: 'var(--surface-base)', borderColor: 'var(--border-subtle)' }}
+          >
+            <p className="px-2 pb-1.5 text-2xs font-semibold uppercase" style={{ color: 'var(--text-muted)' }}>
+              Lugares
+            </p>
+            <ul className="space-y-0.5 text-xs">
+              {places.map((place) => {
+                const active = currentPath === place.path && searchResults === null;
+                return (
+                  <li key={place.id}>
+                    <button
+                      type="button"
+                      onClick={() => void loadDir(place.path, { pushHistory: true })}
+                      className="ferrum-hoverable flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left"
+                      style={{
+                        backgroundColor: active ? 'var(--surface-selected)' : 'transparent',
+                        color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
+                        fontWeight: active ? 600 : 400,
+                      }}
+                    >
+                      <Home className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{place.label}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </aside>
+          <div
+            {...sidebarHandleProps}
+            className="group/resize absolute top-0 right-0 z-10 flex h-full w-2 translate-x-1/2 cursor-col-resize items-center justify-center outline-none"
+          >
+            <span
+              aria-hidden="true"
+              className={`h-full w-0.5 transition-colors ${
+                sidebarDragging
+                  ? 'bg-[var(--accent)]'
+                  : 'bg-transparent group-hover/resize:bg-[var(--accent)] group-focus-visible/resize:bg-[var(--accent)]'
+              }`}
+            />
+          </div>
+        </div>
 
         {/* File list */}
-        <main className="ferrum-scroll min-w-0 flex-1 overflow-y-auto">
-          {loading ? (
+        <main className="ferrum-scroll flex min-w-0 flex-1 flex-col overflow-y-auto">
+          {searchResults !== null ? (
+            <div
+              className="flex shrink-0 items-center justify-between gap-2 border-b px-4 py-1.5 text-xs"
+              style={{
+                backgroundColor: 'var(--surface-panel)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              <span className="truncate">
+                Resultados de búsqueda para &quot;{activeSearchQuery}&quot; ({visibleEntries.length})
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchResults(null);
+                  setActiveSearchQuery('');
+                }}
+                className="ferrum-hoverable shrink-0 rounded-md border px-2 py-0.5 text-2xs font-medium"
+                style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+              >
+                Volver a carpeta
+              </button>
+            </div>
+          ) : null}
+
+          {loading || searching ? (
             <div className="flex h-full items-center justify-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              <span>Cargando carpeta...</span>
+              <span>{searching ? 'Buscando archivos...' : 'Cargando carpeta...'}</span>
             </div>
           ) : error ? (
             <div className="flex h-full items-center justify-center p-6 text-center text-xs" style={{ color: 'var(--danger)' }}>
@@ -513,9 +769,11 @@ export function FilePicker({ request }: FilePickerProps) {
             </div>
           ) : visibleEntries.length === 0 ? (
             <div className="flex h-full items-center justify-center p-6 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
-              {isFolderMode
-                ? 'No hay subcarpetas aquí. Puedes confirmar esta carpeta.'
-                : 'No hay elementos que coincidan con el filtro.'}
+              {searchResults !== null
+                ? `No se encontraron resultados para "${activeSearchQuery}".`
+                : isFolderMode
+                  ? 'No hay subcarpetas aquí. Puedes confirmar esta carpeta.'
+                  : 'No hay elementos que coincidan con el filtro.'}
             </div>
           ) : (
             <table className="w-full border-collapse text-left text-xs">
@@ -536,6 +794,10 @@ export function FilePicker({ request }: FilePickerProps) {
               <tbody>
                 {visibleEntries.map((entry, idx) => {
                   const selected = selectedSet.has(entry.path);
+                  const parentDir =
+                    searchResults !== null
+                      ? entry.path.slice(0, entry.path.lastIndexOf('/')) || '/'
+                      : null;
                   return (
                     <tr
                       key={entry.path}
@@ -554,9 +816,19 @@ export function FilePicker({ request }: FilePickerProps) {
                             category={entry.category}
                             className="h-[1.15em] w-[1.15em] shrink-0"
                           />
-                          <span className="truncate font-medium" style={{ color: 'var(--text-primary)' }}>
-                            {entry.name}
-                          </span>
+                          <div className="min-w-0">
+                            <span className="block truncate font-medium" style={{ color: 'var(--text-primary)' }}>
+                              {entry.name}
+                            </span>
+                            {parentDir ? (
+                              <span
+                                className="block truncate font-mono text-2xs"
+                                style={{ color: 'var(--text-muted)' }}
+                              >
+                                {parentDir}
+                              </span>
+                            ) : null}
+                          </div>
                         </div>
                       </td>
                       <td className="tabular-nums px-3 py-2 text-right" style={{ color: 'var(--text-muted)' }}>

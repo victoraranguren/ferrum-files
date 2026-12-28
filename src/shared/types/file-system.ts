@@ -184,3 +184,13 @@ export const SystemClipboardFilesSchema = z.object({
   paths: z.array(z.string()),
 });
 export type SystemClipboardFiles = z.infer<typeof SystemClipboardFilesSchema>;
+
+export const ResolvedPathTargetSchema = z.object({
+  exists: z.boolean(),
+  isDir: z.boolean(),
+  path: z.string(),
+  parentPath: z.string().nullable(),
+  fileName: z.string().nullable(),
+  parentExists: z.boolean(),
+});
+export type ResolvedPathTarget = z.infer<typeof ResolvedPathTargetSchema>;

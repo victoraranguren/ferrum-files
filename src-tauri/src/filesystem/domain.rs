@@ -80,3 +80,14 @@ pub struct UndoResult {
     pub message: String,
     pub remaining_count: usize,
 }
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResolvedPathTarget {
+    pub exists: bool,
+    pub is_dir: bool,
+    pub path: String,
+    pub parent_path: Option<String>,
+    pub file_name: Option<String>,
+    pub parent_exists: bool,
+}

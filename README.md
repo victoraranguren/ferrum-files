@@ -23,9 +23,9 @@ Explorador de archivos nativo para Linux construido en **Rust + Tauri v2**, dise
 ### 3. Experiencia diaria Dolphin + Windows 11
 - Pestañas múltiples (`Ctrl + T`, `Ctrl + W`, clic central para cerrar).
 - Vista Dividida (`F3`) con acción directa de mover elementos al otro panel.
-- Barra de comandos superior, breadcrumbs editables (`Ctrl + L`) y vista Inicio con tarjetas de discos y barras de capacidad.
+- Barra de comandos superior, panel lateral deslizable/redimensionable (persistido por vista), breadcrumbs editables (`Ctrl + L`) y vista Inicio con tarjetas de discos y barras de capacidad.
 - Filtro instantáneo en la carpeta actual y búsqueda profunda paralela en subcarpetas (`Enter` en la barra de búsqueda).
-- Integración nativa con el escritorio Linux: abrir archivos con tus apps del sistema (`xdg-open`), abrir terminal en la carpeta actual (`F4`, detecta `konsole`, `kitty`, `alacritty`, `wezterm`, etc.) y lanzamiento directo por ruta (`ferrum /ruta`).
+- Integración nativa con el escritorio Linux: abrir archivos con tus apps del sistema (`xdg-open`), abrir terminal en la carpeta actual (`F4`, detecta `konsole`, `kitty`, `alacritty`, `wezterm`, etc.), lanzamiento directo por ruta (`ferrum /ruta`) y **menú global nativo en KDE Plasma (`com.canonical.dbusmenu`)**.
 - **Zoom nativo y tamaño de letra independientes**: zoom real del motor WebKit (75% a 150%, `Ctrl + / - / 0` o `Ctrl + rueda`), tamaño de letra de 11px a 20px con presets, persistidos automáticamente y accesibles desde la barra superior y la barra de estado.
 - Modo claro y oscuro limpios sin fondos grises sobre el listado de archivos.
 - Deshacer (`Ctrl + Z`) para renombrados y movimientos.
@@ -46,10 +46,10 @@ Para instalar sin `sudo` usando el `.tar.xz` portable en `~/.local/bin/ferrum`:
 curl -fsSL https://raw.githubusercontent.com/victoraranguren/ferrum-files/main/install.sh | bash -s -- --user
 ```
 
-### Descarga directa (Beta `v0.1.0-beta.3`)
+### Descarga directa (Beta `v0.1.0-beta.4`)
 
-- **Debian / Ubuntu:** [`ferrum-files_0.1.0-beta.3_amd64.deb`](https://github.com/victoraranguren/ferrum-files/releases/download/v0.1.0-beta.3/ferrum-files_0.1.0-beta.3_amd64.deb)
-- **Linux genérico (Fedora, Arch, etc.):** [`ferrum-files_0.1.0-beta.3_linux_x86_64.tar.xz`](https://github.com/victoraranguren/ferrum-files/releases/download/v0.1.0-beta.3/ferrum-files_0.1.0-beta.3_linux_x86_64.tar.xz)
+- **Debian / Ubuntu:** [`ferrum-files_0.1.0-beta.4_amd64.deb`](https://github.com/victoraranguren/ferrum-files/releases/download/v0.1.0-beta.4/ferrum-files_0.1.0-beta.4_amd64.deb)
+- **Linux genérico (Fedora, Arch, etc.):** [`ferrum-files_0.1.0-beta.4_linux_x86_64.tar.xz`](https://github.com/victoraranguren/ferrum-files/releases/download/v0.1.0-beta.4/ferrum-files_0.1.0-beta.4_linux_x86_64.tar.xz)
 
 ### Integración con navegadores (Portal `FileChooser` y "Mostrar en carpeta")
 

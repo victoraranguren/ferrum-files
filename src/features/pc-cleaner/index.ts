@@ -1,2 +1,5 @@
 export { PcCleaner } from './pc-cleaner';
-export { useCleanerRunning } from './hooks/use-cleaner-store';
+export {
+  useCleanerRunning,
+  setActiveTab as setCleanerActiveTab,
+} from './hooks/use-cleaner-store';

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { DriveInfo, PlaceItem } from '@/shared/types/file-system';
 import { formatBytes } from '@/shared/lib/format';
+import { useResizableSidebar } from '@/shared/hooks/use-resizable-sidebar';
 import type { PaneViewMode } from '@/features/explorer/types/explorer';
 
 interface SidebarProps {
@@ -72,15 +73,23 @@ export function Sidebar({
   onNavigate,
   onInspectPath,
 }: SidebarProps) {
+  const { width, isDragging, handleProps } = useResizableSidebar({
+    storageKey: 'ferrum-explorer-sidebar-width',
+    defaultWidth: 240,
+    minWidth: 170,
+    maxWidth: 420,
+  });
+
   return (
-    <aside
-      aria-label="Lugares y unidades"
-      className="ferrum-scroll flex h-full w-60 shrink-0 flex-col gap-5 overflow-y-auto border-r px-2.5 py-3"
-      style={{
-        backgroundColor: 'var(--surface-panel)',
-        borderColor: 'var(--border-subtle)',
-      }}
-    >
+    <div className="relative flex h-full shrink-0" style={{ width: `${width}px` }}>
+      <aside
+        aria-label="Lugares y unidades"
+        className="ferrum-scroll flex h-full w-full flex-col gap-5 overflow-y-auto border-r px-2.5 py-3"
+        style={{
+          backgroundColor: 'var(--surface-panel)',
+          borderColor: 'var(--border-subtle)',
+        }}
+      >
       {/* Core views */}
       <section className="space-y-0.5">
         <button
@@ -233,6 +242,20 @@ export function Sidebar({
           })}
         </div>
       </section>
-    </aside>
+      </aside>
+      <div
+        {...handleProps}
+        className="group/resize absolute top-0 right-0 z-10 flex h-full w-2 translate-x-1/2 cursor-col-resize items-center justify-center outline-none"
+      >
+        <span
+          aria-hidden="true"
+          className={`h-full w-0.5 transition-colors ${
+            isDragging
+              ? 'bg-[var(--accent)]'
+              : 'bg-transparent group-hover/resize:bg-[var(--accent)] group-focus-visible/resize:bg-[var(--accent)]'
+          }`}
+        />
+      </div>
+    </div>
   );
 }

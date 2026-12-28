@@ -1,7 +1,7 @@
 use crate::core::error::FerrumResult;
 use crate::core::state::AppState;
 use crate::filesystem::domain::{
-    BatchOpResult, DirectoryListing, FileEntry, PlacesSummary, UndoResult,
+    BatchOpResult, DirectoryListing, FileEntry, PlacesSummary, ResolvedPathTarget, UndoResult,
 };
 use crate::filesystem::service;
 use tauri::State;
@@ -17,6 +17,16 @@ pub async fn get_startup_path(state: State<'_, AppState>) -> FerrumResult<Option
 #[tauri::command]
 pub async fn get_places_and_drives() -> FerrumResult<PlacesSummary> {
     tokio::task::spawn_blocking(service::get_places_and_drives)
+        .await
+        .map_err(|e| crate::core::error::FerrumError::InvalidOperation(e.to_string()))
+}
+
+#[tauri::command]
+pub async fn resolve_path_target(
+    path: String,
+    base_dir: Option<String>,
+) -> FerrumResult<ResolvedPathTarget> {
+    tokio::task::spawn_blocking(move || service::resolve_path_target(&path, base_dir.as_deref()))
         .await
         .map_err(|e| crate::core::error::FerrumError::InvalidOperation(e.to_string()))
 }

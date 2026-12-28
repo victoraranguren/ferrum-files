@@ -50,7 +50,11 @@ import {
 } from '@/features/explorer/components/name-prompt-dialog';
 import { StatusBar } from '@/features/explorer/components/status-bar';
 import { FolderProperties, computeDirectorySizes } from '@/features/folder-properties';
-import { PcCleaner, useCleanerRunning } from '@/features/pc-cleaner';
+import {
+  PcCleaner,
+  setCleanerActiveTab,
+  useCleanerRunning,
+} from '@/features/pc-cleaner';
 import {
   ConfirmTrashDialog,
   type DeleteRequest,
@@ -991,6 +995,182 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
     window.addEventListener('wheel', onWheel, { passive: false });
     return () => window.removeEventListener('wheel', onWheel);
   }, [zoomIn, zoomOut]);
+
+  // Dispatch actions coming from KDE Plasma's Global Menu (com.canonical.dbusmenu)
+  const menuActionHandlerRef = useRef<(action: string) => void>(() => {});
+  menuActionHandlerRef.current = (action: string) => {
+    const navigatePlace = (placeId: string) => {
+      const target = places.find((p) => p.id === placeId)?.path;
+      if (target) {
+        navigateActive(target);
+      }
+    };
+
+    switch (action) {
+      case 'file.new_tab':
+        handleNewTab();
+        break;
+      case 'file.close_tab':
+        handleCloseTab(activeTab.id);
+        break;
+      case 'file.new_folder':
+        if (activePane.mode === 'directory') {
+          handleOpenNamePrompt('new-folder');
+        }
+        break;
+      case 'file.new_file':
+        if (activePane.mode === 'directory') {
+          handleOpenNamePrompt('new-file');
+        }
+        break;
+      case 'file.rename':
+        if (activePane.selectedPaths.length === 1) {
+          handleOpenNamePrompt('rename');
+        }
+        break;
+      case 'file.trash':
+        triggerTrashForSelection();
+        break;
+      case 'file.properties':
+        openPropertiesModalForSelection();
+        break;
+      case 'edit.undo':
+        if (canUndo) {
+          void handleUndo();
+        }
+        break;
+      case 'edit.cut':
+        handleCopyOrCut('cut');
+        break;
+      case 'edit.copy':
+        handleCopyOrCut('copy');
+        break;
+      case 'edit.paste':
+        if (activePane.mode === 'directory') {
+          void handlePaste();
+        }
+        break;
+      case 'edit.search':
+        setSearchFocusTrigger((n) => n + 1);
+        break;
+      case 'view.refresh':
+        refreshActivePanes();
+        break;
+      case 'view.toggle_split':
+        handleToggleSplit();
+        break;
+      case 'view.toggle_weight_mode':
+        handleToggleWeightMode();
+        break;
+      case 'view.toggle_inspector':
+        setInspectorOpen((prev) => {
+          const next = !prev;
+          if (next) {
+            const target =
+              activePane.selectedPaths[0] ??
+              (activePane.mode === 'directory' ? activePane.path : homePath);
+            setInspectorTarget(target || null);
+          }
+          return next;
+        });
+        break;
+      case 'view.toggle_hidden':
+        setShowHidden((prev) => {
+          const next = !prev;
+          refreshActivePanes(next);
+          return next;
+        });
+        break;
+      case 'view.toggle_layout':
+        setLayoutMode((m) => (m === 'details' ? 'grid' : 'details'));
+        break;
+      case 'view.toggle_theme':
+        toggleTheme();
+        break;
+      case 'view.zoom_in': {
+        const next = clampZoom(zoom + ZOOM_KEY_STEP);
+        setZoom(next);
+        announce(`Zoom: ${next}%`);
+        break;
+      }
+      case 'view.zoom_out': {
+        const next = clampZoom(zoom - ZOOM_KEY_STEP);
+        setZoom(next);
+        announce(`Zoom: ${next}%`);
+        break;
+      }
+      case 'view.zoom_reset':
+        resetZoom();
+        announce('Zoom restablecido al 100%');
+        break;
+      case 'go.home':
+        handleGoHome();
+        break;
+      case 'go.back':
+        handleBack();
+        break;
+      case 'go.forward':
+        handleForward();
+        break;
+      case 'go.up':
+        handleUp();
+        break;
+      case 'go.edit_path':
+        setEditingPathTrigger((n) => n + 1);
+        break;
+      case 'go.place_home':
+        navigatePlace('home');
+        break;
+      case 'go.place_downloads':
+        navigatePlace('downloads');
+        break;
+      case 'go.place_documents':
+        navigatePlace('documents');
+        break;
+      case 'go.place_trash':
+        navigatePlace('trash');
+        break;
+      case 'tools.open_terminal':
+        void handleOpenTerminal();
+        break;
+      case 'tools.cleaner':
+        handleGoCleaner();
+        break;
+      case 'tools.cleaner_dev_bloat':
+        setCleanerActiveTab('dev-bloat');
+        handleGoCleaner();
+        break;
+      case 'tools.cleaner_large_files':
+        setCleanerActiveTab('large-files');
+        handleGoCleaner();
+        break;
+      case 'tools.cleaner_duplicates':
+        setCleanerActiveTab('duplicates');
+        handleGoCleaner();
+        break;
+      default:
+        break;
+    }
+  };
+
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    void listen<string>('ferrum://menu-action', (event) => {
+      if (typeof event.payload === 'string') {
+        menuActionHandlerRef.current(event.payload);
+      }
+    })
+      .then((fn) => {
+        unlisten = fn;
+      })
+      .catch(() => {
+        // Ignore outside Tauri runtime
+      });
+
+    return () => {
+      unlisten?.();
+    };
+  }, []);
 
   const cutPathsSet = useMemo(
     () => new Set(clipboard?.operation === 'cut' ? clipboard.paths : []),
