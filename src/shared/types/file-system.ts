@@ -54,7 +54,10 @@ export const PlaceItemSchema = z.object({
 export type PlaceItem = z.infer<typeof PlaceItemSchema>;
 
 export const DriveInfoSchema = z.object({
+  id: z.string(),
   name: z.string(),
+  devicePath: z.string().nullable(),
+  objectPath: z.string().nullable(),
   mountPoint: z.string(),
   fsType: z.string(),
   totalBytes: z.number(),
@@ -62,6 +65,9 @@ export const DriveInfoSchema = z.object({
   usedBytes: z.number(),
   usagePercent: z.number(),
   isRemovable: z.boolean(),
+  isMounted: z.boolean(),
+  canUnmount: z.boolean(),
+  model: z.string().nullable(),
 });
 export type DriveInfo = z.infer<typeof DriveInfoSchema>;
 

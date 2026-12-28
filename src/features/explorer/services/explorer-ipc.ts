@@ -40,6 +40,14 @@ export async function getPlacesAndDrives(): Promise<PlacesSummary> {
   return invokeValidated('get_places_and_drives', PlacesSummarySchema);
 }
 
+export async function mountDrive(target: string): Promise<string> {
+  return invokeValidated('mount_drive', z.string(), { target });
+}
+
+export async function unmountDrive(target: string): Promise<void> {
+  await invokeValidated('unmount_drive', z.null().or(z.undefined()), { target });
+}
+
 export async function listDirectory(
   path: string,
   showHidden: boolean,

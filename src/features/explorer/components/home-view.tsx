@@ -1,11 +1,14 @@
-import { Folder, HardDrive, PieChart, Sparkles } from 'lucide-react';
+import { Folder, HardDrive, Loader2, PieChart, Plug, Sparkles, Unplug } from 'lucide-react';
 import type { DriveInfo, PlaceItem } from '@/shared/types/file-system';
 import { formatBytes } from '@/shared/lib/format';
 
 interface HomeViewProps {
   places: PlaceItem[];
   drives: DriveInfo[];
+  busyDriveId?: string | null;
   onNavigate: (path: string) => void;
+  onOpenDrive: (drive: DriveInfo) => void;
+  onUnmountDrive: (drive: DriveInfo) => void;
   onInspectPath: (path: string) => void;
   onOpenCleaner: () => void;
 }
@@ -13,7 +16,10 @@ interface HomeViewProps {
 export function HomeView({
   places,
   drives,
+  busyDriveId = null,
   onNavigate,
+  onOpenDrive,
+  onUnmountDrive,
   onInspectPath,
   onOpenCleaner,
 }: HomeViewProps) {
@@ -47,16 +53,20 @@ export function HomeView({
           </h2>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
             {drives.map((drive) => {
+              const isBusy = busyDriveId === drive.id;
               const barColor =
                 drive.usagePercent >= 90
                   ? 'var(--danger)'
                   : drive.usagePercent >= 75
                     ? 'var(--warning)'
                     : 'var(--accent)';
+              const subtitle = drive.isMounted
+                ? `${drive.mountPoint}${drive.fsType ? ` · ${drive.fsType}` : ''}`
+                : `${drive.model ?? drive.devicePath ?? 'Unidad'}${drive.fsType ? ` · ${drive.fsType}` : ''}`;
 
               return (
                 <div
-                  key={drive.mountPoint}
+                  key={drive.id}
                   className="flex flex-col justify-between gap-3 rounded-xl border p-4"
                   style={{
                     borderColor: 'var(--border-subtle)',
@@ -66,75 +76,146 @@ export function HomeView({
                   <div className="flex items-start justify-between gap-2">
                     <button
                       type="button"
-                      onClick={() => onNavigate(drive.mountPoint)}
+                      disabled={isBusy}
+                      onClick={() => onOpenDrive(drive)}
                       className="flex min-w-0 items-center gap-2.5 text-left"
                     >
                       <div
                         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
                         style={{ backgroundColor: 'var(--surface-hover)' }}
                       >
-                        <HardDrive className="h-4 w-4" style={{ color: 'var(--accent-text)' }} aria-hidden="true" />
+                        {isBusy ? (
+                          <Loader2
+                            className="h-4 w-4 animate-spin"
+                            style={{ color: 'var(--accent-text)' }}
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <HardDrive
+                            className="h-4 w-4"
+                            style={{
+                              color: drive.isMounted
+                                ? 'var(--accent-text)'
+                                : 'var(--text-muted)',
+                            }}
+                            aria-hidden="true"
+                          />
+                        )}
                       </div>
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
                           {drive.name}
                         </p>
                         <p className="truncate font-mono text-2xs" style={{ color: 'var(--text-muted)' }}>
-                          {drive.mountPoint} · {drive.fsType}
+                          {subtitle}
                         </p>
                       </div>
                     </button>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <div
-                      className="h-2 w-full overflow-hidden rounded-full"
-                      style={{ backgroundColor: 'var(--surface-hover)' }}
-                    >
-                      <div
-                        className="h-full rounded-full"
-                        style={{
-                          width: `${Math.min(100, drive.usagePercent)}%`,
-                          backgroundColor: barColor,
-                        }}
-                      />
-                    </div>
-                    <div
-                      className="tabular-nums flex items-center justify-between text-xs"
-                      style={{ color: 'var(--text-secondary)' }}
-                    >
-                      <span>{formatBytes(drive.availableBytes)} disponibles</span>
-                      <span>de {formatBytes(drive.totalBytes)}</span>
-                    </div>
-                  </div>
+                  {drive.isMounted ? (
+                    <>
+                      <div className="space-y-1.5">
+                        <div
+                          className="h-2 w-full overflow-hidden rounded-full"
+                          style={{ backgroundColor: 'var(--surface-hover)' }}
+                        >
+                          <div
+                            className="h-full rounded-full"
+                            style={{
+                              width: `${Math.min(100, drive.usagePercent)}%`,
+                              backgroundColor: barColor,
+                            }}
+                          />
+                        </div>
+                        <div
+                          className="tabular-nums flex items-center justify-between text-xs"
+                          style={{ color: 'var(--text-secondary)' }}
+                        >
+                          <span>{formatBytes(drive.availableBytes)} disponibles</span>
+                          <span>de {formatBytes(drive.totalBytes)}</span>
+                        </div>
+                      </div>
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onNavigate(drive.mountPoint)}
-                      className="ferrum-btn ferrum-hoverable flex-1 rounded-lg border px-3 py-1.5 text-xs font-medium"
-                      style={{
-                        borderColor: 'var(--border-subtle)',
-                        backgroundColor: 'var(--surface-elevated)',
-                        color: 'var(--text-primary)',
-                      }}
-                    >
-                      Explorar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onInspectPath(drive.mountPoint)}
-                      className="ferrum-btn ferrum-hoverable inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium"
-                      style={{
-                        borderColor: 'var(--border-subtle)',
-                        backgroundColor: 'var(--surface-elevated)',
-                        color: 'var(--accent-text)',
-                      }}
-                    >
-                      <PieChart className="h-3.5 w-3.5" aria-hidden="true" />
-                      Peso
-                    </button>
-                  </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onOpenDrive(drive)}
+                          className="ferrum-btn ferrum-hoverable flex-1 rounded-lg border px-3 py-1.5 text-xs font-medium"
+                          style={{
+                            borderColor: 'var(--border-subtle)',
+                            backgroundColor: 'var(--surface-elevated)',
+                            color: 'var(--text-primary)',
+                          }}
+                        >
+                          Explorar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onInspectPath(drive.mountPoint)}
+                          className="ferrum-btn ferrum-hoverable inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium"
+                          style={{
+                            borderColor: 'var(--border-subtle)',
+                            backgroundColor: 'var(--surface-elevated)',
+                            color: 'var(--accent-text)',
+                          }}
+                        >
+                          <PieChart className="h-3.5 w-3.5" aria-hidden="true" />
+                          Peso
+                        </button>
+                        {drive.canUnmount ? (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => onUnmountDrive(drive)}
+                            title={`Desmontar ${drive.name}`}
+                            aria-label={`Desmontar ${drive.name}`}
+                            className="ferrum-btn ferrum-hoverable inline-flex items-center justify-center rounded-lg border px-2.5 py-1.5 text-xs font-medium"
+                            style={{
+                              borderColor: 'var(--border-subtle)',
+                              backgroundColor: 'var(--surface-elevated)',
+                              color: 'var(--text-secondary)',
+                            }}
+                          >
+                            {isBusy ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <Unplug className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                          </button>
+                        ) : null}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div
+                        className="tabular-nums flex items-center justify-between text-xs"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        <span>{formatBytes(drive.totalBytes)}</span>
+                        <span style={{ color: 'var(--text-muted)' }}>Sin montar</span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => onOpenDrive(drive)}
+                        className="ferrum-btn inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white"
+                        style={{ backgroundColor: 'var(--accent)' }}
+                      >
+                        {isBusy ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                            Montando...
+                          </>
+                        ) : (
+                          <>
+                            <Plug className="h-3.5 w-3.5" aria-hidden="true" />
+                            Montar y explorar
+                          </>
+                        )}
+                      </button>
+                    </>
+                  )}
                 </div>
               );
             })}

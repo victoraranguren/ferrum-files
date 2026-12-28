@@ -27,6 +27,7 @@ import {
   getPlacesAndDrives,
   getStartupPath,
   listDirectory,
+  mountDrive,
   moveItems,
   openInTerminal,
   openItem,
@@ -36,6 +37,7 @@ import {
   syncSystemClipboard,
   trashItems,
   undoLastAction,
+  unmountDrive,
 } from '@/features/explorer/services/explorer-ipc';
 import { TabStrip } from '@/features/explorer/components/tab-strip';
 import { CommandBar } from '@/features/explorer/components/command-bar';
@@ -123,6 +125,7 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
   const [homePath, setHomePath] = useState<string>('');
   const [places, setPlaces] = useState<PlaceItem[]>([]);
   const [drives, setDrives] = useState<DriveInfo[]>([]);
+  const [busyDriveId, setBusyDriveId] = useState<string | null>(null);
 
   const [tabs, setTabs] = useState<ExplorerTab[]>(() => [
     {
@@ -439,6 +442,58 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
       navigateSlot(activeTab.activeSlot, path);
     },
     [activeTab.activeSlot, navigateSlot],
+  );
+
+  const handleOpenOrMountDrive = useCallback(
+    async (drive: DriveInfo) => {
+      if (drive.isMounted && drive.mountPoint) {
+        navigateActive(drive.mountPoint);
+        return;
+      }
+
+      const target = drive.objectPath ?? drive.devicePath ?? drive.id;
+      setBusyDriveId(drive.id);
+      try {
+        const mountPoint = await mountDrive(target);
+        await refreshPlaces();
+        announce(`Unidad "${drive.name}" montada en ${mountPoint}`);
+        navigateActive(mountPoint);
+      } catch (err) {
+        announce(err instanceof Error ? err.message : 'No se pudo montar la unidad');
+      } finally {
+        setBusyDriveId(null);
+      }
+    },
+    [announce, navigateActive, refreshPlaces],
+  );
+
+  const handleUnmountDrive = useCallback(
+    async (drive: DriveInfo) => {
+      const target = drive.objectPath ?? drive.devicePath ?? drive.id;
+      setBusyDriveId(drive.id);
+      try {
+        if (
+          drive.mountPoint &&
+          activePane.mode === 'directory' &&
+          activePane.path.startsWith(drive.mountPoint)
+        ) {
+          updatePane(activeTab.id, activeTab.activeSlot, (prev) => ({
+            ...prev,
+            mode: 'home',
+            selectedPaths: [],
+            error: null,
+          }));
+        }
+        await unmountDrive(target);
+        await refreshPlaces();
+        announce(`Unidad "${drive.name}" desmontada`);
+      } catch (err) {
+        announce(err instanceof Error ? err.message : 'No se pudo desmontar la unidad');
+      } finally {
+        setBusyDriveId(null);
+      }
+    },
+    [activePane.mode, activePane.path, activeTab.activeSlot, activeTab.id, announce, refreshPlaces, updatePane],
   );
 
   const setActiveSlot = useCallback(
@@ -1187,16 +1242,19 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
   }, [activePane]);
 
   const activeDriveFreeBytes = useMemo(() => {
-    if (!activePane.path || drives.length === 0) return drives[0]?.availableBytes ?? null;
+    const mountedDrives = drives.filter((d) => d.isMounted && d.mountPoint);
+    if (!activePane.path || mountedDrives.length === 0) {
+      return mountedDrives[0]?.availableBytes ?? null;
+    }
     let best: DriveInfo | null = null;
-    for (const d of drives) {
+    for (const d of mountedDrives) {
       if (activePane.path.startsWith(d.mountPoint)) {
         if (!best || d.mountPoint.length > best.mountPoint.length) {
           best = d;
         }
       }
     }
-    return best?.availableBytes ?? drives[0]?.availableBytes ?? null;
+    return best?.availableBytes ?? mountedDrives[0]?.availableBytes ?? null;
   }, [activePane.path, drives]);
 
   const handleSortClick = (field: SortField) => {
@@ -1323,10 +1381,13 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
           activePath={activePane.path}
           places={places}
           drives={drives}
+          busyDriveId={busyDriveId}
           cleanerScanning={cleanerScanning}
           onGoHome={handleGoHome}
           onGoCleaner={handleGoCleaner}
           onNavigate={navigateActive}
+          onOpenDrive={(drive) => void handleOpenOrMountDrive(drive)}
+          onUnmountDrive={(drive) => void handleUnmountDrive(drive)}
           onInspectPath={(path) => setPropertiesModalPath(path)}
         />
 
@@ -1343,7 +1404,10 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
               <HomeView
                 places={places}
                 drives={drives}
+                busyDriveId={busyDriveId}
                 onNavigate={navigateActive}
+                onOpenDrive={(drive) => void handleOpenOrMountDrive(drive)}
+                onUnmountDrive={(drive) => void handleUnmountDrive(drive)}
                 onInspectPath={(path) => setPropertiesModalPath(path)}
                 onOpenCleaner={handleGoCleaner}
               />
@@ -1368,7 +1432,10 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
                   <HomeView
                     places={places}
                     drives={drives}
+                    busyDriveId={busyDriveId}
                     onNavigate={(p) => navigateSlot('primary', p)}
+                    onOpenDrive={(drive) => void handleOpenOrMountDrive(drive)}
+                    onUnmountDrive={(drive) => void handleUnmountDrive(drive)}
                     onInspectPath={(p) => setPropertiesModalPath(p)}
                     onOpenCleaner={handleGoCleaner}
                   />

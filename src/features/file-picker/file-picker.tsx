@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   FolderPlus,
+  HardDrive,
   Home,
   Loader2,
   Pencil,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import type {
   DirectoryListing,
+  DriveInfo,
   FileEntry,
   PickerFilter,
   PickerRequest,
@@ -23,6 +25,7 @@ import {
   createPickerFolder,
   getPickerPlaces,
   listPickerDirectory,
+  mountPickerDrive,
   resolvePickerPath,
   searchPickerDirectory,
   submitPickerResult,
@@ -46,6 +49,8 @@ export function FilePicker({ request }: FilePickerProps) {
   const isFolderMode = request.directory || request.mode === 'saveFiles';
 
   const [places, setPlaces] = useState<PlaceItem[]>([]);
+  const [drives, setDrives] = useState<DriveInfo[]>([]);
+  const [busyDriveId, setBusyDriveId] = useState<string | null>(null);
   const [currentPath, setCurrentPath] = useState<string>(request.currentFolder ?? '');
   const [history, setHistory] = useState<string[]>([]);
   const [historyIdx, setHistoryIdx] = useState<number>(-1);
@@ -213,6 +218,7 @@ export function FilePicker({ request }: FilePickerProps) {
     void getPickerPlaces()
       .then((summary) => {
         setPlaces(summary.places);
+        setDrives(summary.drives);
         const start = request.currentFolder || summary.homePath;
         void loadDir(start, { pushHistory: true });
       })
@@ -222,6 +228,32 @@ export function FilePicker({ request }: FilePickerProps) {
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const handleOpenOrMountDrive = useCallback(
+    async (drive: DriveInfo) => {
+      if (drive.isMounted && drive.mountPoint) {
+        await loadDir(drive.mountPoint, { pushHistory: true });
+        return;
+      }
+      const target = drive.objectPath ?? drive.devicePath ?? drive.id;
+      setBusyDriveId(drive.id);
+      setError(null);
+      try {
+        const mountPoint = await mountPickerDrive(target);
+        const summary = await getPickerPlaces().catch(() => null);
+        if (summary) {
+          setPlaces(summary.places);
+          setDrives(summary.drives);
+        }
+        await loadDir(mountPoint, { pushHistory: true });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'No se pudo montar la unidad');
+      } finally {
+        setBusyDriveId(null);
+      }
+    },
+    [loadDir],
+  );
 
   const visibleEntries = useMemo(() => {
     const source = searchResults ?? listing?.entries ?? [];
@@ -714,6 +746,60 @@ export function FilePicker({ request }: FilePickerProps) {
                 );
               })}
             </ul>
+
+            {drives.length > 0 ? (
+              <>
+                <p
+                  className="mt-4 px-2 pb-1.5 text-2xs font-semibold uppercase"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  Unidades
+                </p>
+                <ul className="space-y-0.5 text-xs">
+                  {drives.map((drive) => {
+                    const active =
+                      drive.isMounted &&
+                      currentPath === drive.mountPoint &&
+                      searchResults === null;
+                    const isBusy = busyDriveId === drive.id;
+                    return (
+                      <li key={drive.id}>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleOpenOrMountDrive(drive)}
+                          title={
+                            drive.isMounted
+                              ? drive.mountPoint
+                              : `Montar y abrir ${drive.name}`
+                          }
+                          className="ferrum-hoverable flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left"
+                          style={{
+                            backgroundColor: active ? 'var(--surface-selected)' : 'transparent',
+                            color: active
+                              ? 'var(--accent-text)'
+                              : drive.isMounted
+                                ? 'var(--text-secondary)'
+                                : 'var(--text-muted)',
+                            fontWeight: active ? 600 : 400,
+                          }}
+                        >
+                          {isBusy ? (
+                            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <HardDrive className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          )}
+                          <span className="min-w-0 flex-1 truncate">{drive.name}</span>
+                          {!drive.isMounted ? (
+                            <span className="shrink-0 text-2xs opacity-75">Montar</span>
+                          ) : null}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            ) : null}
           </aside>
           <div
             {...sidebarHandleProps}

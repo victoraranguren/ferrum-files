@@ -47,14 +47,18 @@ export function FolderSelector({
     () => places.filter((p) => p.icon !== 'trash'),
     [places],
   );
+  const mountedDrives = useMemo(
+    () => drives.filter((d) => d.isMounted && d.mountPoint),
+    [drives],
+  );
 
   const isKnownOption = useMemo(() => {
     if (!value) return true;
     return (
       selectablePlaces.some((p) => p.path === value) ||
-      drives.some((d) => d.mountPoint === value)
+      mountedDrives.some((d) => d.mountPoint === value)
     );
-  }, [value, selectablePlaces, drives]);
+  }, [value, selectablePlaces, mountedDrives]);
 
   const loadFolder = useCallback(
     async (path: string, hiddenOverride?: boolean) => {
@@ -130,10 +134,10 @@ export function FolderSelector({
             </optgroup>
           ) : null}
 
-          {drives.length > 0 ? (
+          {mountedDrives.length > 0 ? (
             <optgroup label="Unidades">
-              {drives.map((drive) => (
-                <option key={drive.mountPoint} value={drive.mountPoint}>
+              {mountedDrives.map((drive) => (
+                <option key={drive.id} value={drive.mountPoint}>
                   {drive.name}
                 </option>
               ))}
@@ -296,14 +300,14 @@ export function FolderSelector({
                 ))}
               </ul>
 
-              {drives.length > 0 ? (
+              {mountedDrives.length > 0 ? (
                 <>
                   <p className="mt-3 px-2 pb-1 text-2xs font-semibold uppercase" style={{ color: 'var(--text-muted)' }}>
                     Unidades
                   </p>
                   <ul className="space-y-0.5 text-xs">
-                    {drives.map((drive) => (
-                      <li key={drive.mountPoint}>
+                    {mountedDrives.map((drive) => (
+                      <li key={drive.id}>
                         <button
                           type="button"
                           onClick={() => void loadFolder(drive.mountPoint)}

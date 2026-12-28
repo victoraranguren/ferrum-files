@@ -28,6 +28,10 @@ export async function getPickerPlaces(): Promise<PlacesSummary> {
   return invokeValidated('get_places_and_drives', PlacesSummarySchema);
 }
 
+export async function mountPickerDrive(target: string): Promise<string> {
+  return invokeValidated('mount_drive', z.string(), { target });
+}
+
 export async function listPickerDirectory(
   path: string,
   showHidden: boolean,

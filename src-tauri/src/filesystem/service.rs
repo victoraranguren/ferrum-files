@@ -1,8 +1,8 @@
 use crate::core::error::{FerrumError, FerrumResult};
 use crate::core::state::{AppState, UndoAction};
 use crate::filesystem::domain::{
-    BatchOpResult, BreadcrumbSegment, DirectoryListing, DriveInfo, FileEntry, PlaceItem,
-    PlacesSummary, ResolvedPathTarget, UndoResult,
+    BatchOpResult, BreadcrumbSegment, DirectoryListing, FileEntry, PlaceItem, PlacesSummary,
+    ResolvedPathTarget, UndoResult,
 };
 use crate::shared::file_category::{classify_extension, is_dev_build_segment, FileCategory};
 use crate::shared::path_utils::{
@@ -14,7 +14,6 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
-use sysinfo::Disks;
 
 fn percent_decode_uri(input: &str) -> String {
     let bytes = input.as_bytes();
@@ -109,68 +108,7 @@ pub fn get_places_and_drives() -> PlacesSummary {
         push_place("trash", "Papelera", Some(trash_files), "trash");
     }
 
-    let disks = Disks::new_with_refreshed_list();
-    let mut seen_mounts = HashSet::new();
-    let mut drives = Vec::new();
-
-    for disk in disks.list() {
-        let mount = disk.mount_point().to_path_buf();
-        let mount_str = mount.display().to_string();
-        let fs_type = disk.file_system().to_string_lossy().to_string();
-
-        if disk.total_space() == 0 {
-            continue;
-        }
-        if mount_str.starts_with("/snap")
-            || mount_str.starts_with("/boot/efi")
-            || mount_str.starts_with("/var/lib/docker")
-            || fs_type == "squashfs"
-            || fs_type == "tmpfs"
-            || fs_type == "overlay"
-        {
-            continue;
-        }
-        if !seen_mounts.insert(mount_str.clone()) {
-            continue;
-        }
-
-        let total = disk.total_space();
-        let available = disk.available_space();
-        let used = total.saturating_sub(available);
-        let usage_percent = if total > 0 {
-            ((used as f64 / total as f64) * 1000.0).round() / 10.0
-        } else {
-            0.0
-        };
-
-        let raw_name = disk.name().to_string_lossy().trim().to_string();
-        let friendly_name = if mount_str == "/" {
-            "Sistema (/)".to_string()
-        } else if mount_str == "/home" {
-            "Inicio (/home)".to_string()
-        } else if !raw_name.is_empty() && !raw_name.starts_with("/dev/") {
-            raw_name
-        } else {
-            mount
-                .file_name()
-                .and_then(|n| n.to_str())
-                .map(|s| s.to_string())
-                .unwrap_or_else(|| mount_str.clone())
-        };
-
-        drives.push(DriveInfo {
-            name: friendly_name,
-            mount_point: mount_str,
-            fs_type,
-            total_bytes: total,
-            available_bytes: available,
-            used_bytes: used,
-            usage_percent,
-            is_removable: disk.is_removable(),
-        });
-    }
-
-    drives.sort_by(|a, b| a.mount_point.cmp(&b.mount_point));
+    let drives = crate::filesystem::drives::list_drives();
 
     PlacesSummary {
         home_path: home.display().to_string(),

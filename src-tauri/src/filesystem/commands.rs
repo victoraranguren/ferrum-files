@@ -22,6 +22,20 @@ pub async fn get_places_and_drives() -> FerrumResult<PlacesSummary> {
 }
 
 #[tauri::command]
+pub async fn mount_drive(target: String) -> FerrumResult<String> {
+    tokio::task::spawn_blocking(move || crate::filesystem::drives::mount_drive(&target))
+        .await
+        .map_err(|e| crate::core::error::FerrumError::InvalidOperation(e.to_string()))?
+}
+
+#[tauri::command]
+pub async fn unmount_drive(target: String) -> FerrumResult<()> {
+    tokio::task::spawn_blocking(move || crate::filesystem::drives::unmount_drive(&target))
+        .await
+        .map_err(|e| crate::core::error::FerrumError::InvalidOperation(e.to_string()))?
+}
+
+#[tauri::command]
 pub async fn resolve_path_target(
     path: String,
     base_dir: Option<String>,

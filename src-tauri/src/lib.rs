@@ -162,6 +162,8 @@ pub fn run_with_cli(cli_mode: CliMode) {
             desktop_integration::commands::read_system_clipboard_files,
             filesystem::commands::get_startup_path,
             filesystem::commands::get_places_and_drives,
+            filesystem::commands::mount_drive,
+            filesystem::commands::unmount_drive,
             filesystem::commands::resolve_path_target,
             filesystem::commands::list_directory,
             filesystem::commands::create_folder,

@@ -47,7 +47,10 @@ pub struct PlaceItem {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DriveInfo {
+    pub id: String,
     pub name: String,
+    pub device_path: Option<String>,
+    pub object_path: Option<String>,
     pub mount_point: String,
     pub fs_type: String,
     pub total_bytes: u64,
@@ -55,6 +58,9 @@ pub struct DriveInfo {
     pub used_bytes: u64,
     pub usage_percent: f64,
     pub is_removable: bool,
+    pub is_mounted: bool,
+    pub can_unmount: bool,
+    pub model: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
