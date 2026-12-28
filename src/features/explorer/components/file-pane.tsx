@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -87,6 +87,30 @@ export function FilePane({
   }, [sourceEntries, pane.mode, pane.filterQuery, pane.weightsByPath, sortField, sortDirection]);
 
   const selectedSet = useMemo(() => new Set(pane.selectedPaths), [pane.selectedPaths]);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // Scroll newly highlighted entry into view (e.g. from browser "Show in folder")
+  useEffect(() => {
+    if (pane.selectedPaths.length !== 1) return;
+    const targetPath = pane.selectedPaths[0];
+    if (!targetPath || !containerRef.current) return;
+    const escaped =
+      typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+        ? CSS.escape(targetPath)
+        : targetPath.replace(/"/g, '\\"');
+    const el = containerRef.current.querySelector<HTMLElement>(`[data-entry-path="${escaped}"]`);
+    el?.scrollIntoView({ block: 'nearest' });
+  }, [pane.selectedPaths]);
+
+  const handleDragStart = (e: React.DragEvent, entry: FileEntry) => {
+    const paths = selectedSet.has(entry.path) ? pane.selectedPaths : [entry.path];
+    const uris = paths
+      .map((p) => `file://${p.split('/').map(encodeURIComponent).join('/')}`)
+      .join('\r\n');
+    e.dataTransfer.setData('text/uri-list', uris);
+    e.dataTransfer.setData('text/plain', paths.join('\n'));
+    e.dataTransfer.effectAllowed = 'copyMove';
+  };
 
   const handleRowClick = (e: React.MouseEvent, entry: FileEntry, idx: number) => {
     e.stopPropagation();
@@ -228,7 +252,7 @@ export function FilePane({
           </p>
         </div>
       ) : layoutMode === 'grid' ? (
-        <div className="ferrum-scroll flex-1 overflow-y-auto p-4">
+        <div ref={containerRef} className="ferrum-scroll flex-1 overflow-y-auto p-4">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
             {visibleEntries.map((entry, idx) => {
               const isSelected = selectedSet.has(entry.path);
@@ -238,6 +262,9 @@ export function FilePane({
               return (
                 <div
                   key={entry.path}
+                  data-entry-path={entry.path}
+                  draggable
+                  onDragStart={(e) => handleDragStart(e, entry)}
                   role="button"
                   tabIndex={0}
                   onClick={(e) => handleRowClick(e, entry, idx)}
@@ -285,7 +312,7 @@ export function FilePane({
           </div>
         </div>
       ) : (
-        <div className="ferrum-scroll flex-1 overflow-y-auto">
+        <div ref={containerRef} className="ferrum-scroll flex-1 overflow-y-auto">
           <table className="w-full border-collapse text-left text-xs">
             <thead
               className="sticky top-0 z-10 border-b text-2xs font-semibold"
@@ -358,6 +385,9 @@ export function FilePane({
                 return (
                   <tr
                     key={entry.path}
+                    data-entry-path={entry.path}
+                    draggable
+                    onDragStart={(e) => handleDragStart(e, entry)}
                     onClick={(e) => handleRowClick(e, entry, idx)}
                     onDoubleClick={(e) => {
                       e.stopPropagation();

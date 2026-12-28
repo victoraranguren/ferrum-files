@@ -138,3 +138,49 @@ export const FolderAnalysisSchema = z.object({
   directChildren: z.array(ChildWeightSchema),
 });
 export type FolderAnalysis = z.infer<typeof FolderAnalysisSchema>;
+
+export const PickerFilterRuleSchema = z.object({
+  kind: z.enum(['glob', 'mime']),
+  pattern: z.string(),
+});
+export type PickerFilterRule = z.infer<typeof PickerFilterRuleSchema>;
+
+export const PickerFilterSchema = z.object({
+  name: z.string(),
+  rules: z.array(PickerFilterRuleSchema),
+});
+export type PickerFilter = z.infer<typeof PickerFilterSchema>;
+
+export const PickerRequestSchema = z.object({
+  mode: z.enum(['open', 'save', 'saveFiles']),
+  title: z.string(),
+  acceptLabel: z.string().nullable().optional(),
+  multiple: z.boolean(),
+  directory: z.boolean(),
+  currentFolder: z.string().nullable().optional(),
+  currentName: z.string().nullable().optional(),
+  filters: z.array(PickerFilterSchema),
+});
+export type PickerRequest = z.infer<typeof PickerRequestSchema>;
+
+export const StartupContextSchema = z.object({
+  mode: z.enum(['explorer', 'picker']),
+  startupPath: z.string().nullable().optional(),
+  selectPath: z.string().nullable().optional(),
+  openProperties: z.boolean(),
+  pickerRequest: PickerRequestSchema.nullable().optional(),
+});
+export type StartupContext = z.infer<typeof StartupContextSchema>;
+
+export const NavigateEventSchema = z.object({
+  path: z.string(),
+  selectPath: z.string().nullable().optional(),
+  openProperties: z.boolean(),
+});
+export type NavigateEvent = z.infer<typeof NavigateEventSchema>;
+
+export const SystemClipboardFilesSchema = z.object({
+  operation: z.enum(['copy', 'cut']),
+  paths: z.array(z.string()),
+});
+export type SystemClipboardFiles = z.infer<typeof SystemClipboardFilesSchema>;

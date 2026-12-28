@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { DriveInfo, FileEntry, PlaceItem } from '@/shared/types/file-system';
+import { listen } from '@tauri-apps/api/event';
+import { getCurrentWebview } from '@tauri-apps/api/webview';
+import type {
+  DriveInfo,
+  FileEntry,
+  NavigateEvent,
+  PlaceItem,
+  StartupContext,
+} from '@/shared/types/file-system';
+import { NavigateEventSchema } from '@/shared/types/file-system';
 import type {
   ClipboardState,
   ContextMenuState,
@@ -21,8 +30,10 @@ import {
   moveItems,
   openInTerminal,
   openItem,
+  readSystemClipboardFiles,
   renameItem,
   searchDirectory,
+  syncSystemClipboard,
   trashItems,
   undoLastAction,
 } from '@/features/explorer/services/explorer-ipc';
@@ -83,7 +94,11 @@ function titleFromPath(path: string, mode: PaneState['mode']): string {
 
 let tabCounter = 1;
 
-export function Explorer() {
+interface ExplorerProps {
+  initialContext?: StartupContext;
+}
+
+export function Explorer({ initialContext }: ExplorerProps = {}) {
   const { theme, toggleTheme } = useTheme();
   const {
     zoom,
@@ -136,6 +151,7 @@ export function Explorer() {
 
   const [editingPathTrigger, setEditingPathTrigger] = useState(0);
   const [searchFocusTrigger, setSearchFocusTrigger] = useState(0);
+  const [dragOver, setDragOver] = useState(false);
 
   const statusTimerRef = useRef<number | null>(null);
 
@@ -179,7 +195,7 @@ export function Explorer() {
       tabId: string,
       slot: PaneSlot,
       path: string,
-      options?: { pushHistory?: boolean; hiddenOverride?: boolean },
+      options?: { pushHistory?: boolean; hiddenOverride?: boolean; selectPath?: string | null },
     ) => {
       const hidden = options?.hiddenOverride ?? showHidden;
       const pushHistory = options?.pushHistory ?? true;
@@ -206,10 +222,15 @@ export function Explorer() {
 
       try {
         const listing = await listDirectory(path, hidden);
+        const initialSelection =
+          options?.selectPath && listing.entries.some((e) => e.path === options.selectPath)
+            ? [options.selectPath]
+            : [];
         updatePane(tabId, slot, (prev) => ({
           ...prev,
           path: listing.path,
           listing,
+          selectedPaths: initialSelection,
           loading: false,
           error: null,
         }));
@@ -260,21 +281,73 @@ export function Explorer() {
     void refreshPlaces();
   }, [refreshPlaces]);
 
-  // If launched via CLI or "Open With" (`ferrum-files /path/to/dir`), open that folder directly
+  // Apply startup CLI context (`ferrum /path`, `--select`, `--properties`)
   const startupCheckedRef = useRef(false);
   useEffect(() => {
     if (startupCheckedRef.current) return;
     startupCheckedRef.current = true;
+
+    const applyStartup = (
+      startupDir: string | null | undefined,
+      selectPath?: string | null,
+      openProps?: boolean,
+    ) => {
+      if (startupDir) {
+        void loadDirectoryIntoPane('tab-1', 'primary', startupDir, {
+          pushHistory: true,
+          selectPath,
+        });
+      }
+      if (openProps && (selectPath || startupDir)) {
+        setPropertiesModalPath(selectPath ?? startupDir ?? null);
+      }
+    };
+
+    if (initialContext) {
+      applyStartup(
+        initialContext.startupPath,
+        initialContext.selectPath,
+        initialContext.openProperties,
+      );
+      return;
+    }
+
     void getStartupPath()
-      .then((startupDir) => {
-        if (startupDir) {
-          void loadDirectoryIntoPane('tab-1', 'primary', startupDir, { pushHistory: true });
-        }
+      .then((startupDir) => applyStartup(startupDir))
+      .catch(() => {
+        // Ignore outside Tauri runtime
+      });
+  }, [initialContext, loadDirectoryIntoPane]);
+
+  // Listen for D-Bus org.freedesktop.FileManager1 navigation events ("Show in folder" from browsers)
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    void listen<NavigateEvent>('ferrum://navigate', (event) => {
+      const parsed = NavigateEventSchema.safeParse(event.payload);
+      if (!parsed.success) return;
+      const { path, selectPath, openProperties } = parsed.data;
+      void loadDirectoryIntoPane(activeTab.id, activeTab.activeSlot, path, {
+        pushHistory: true,
+        selectPath,
+      });
+      if (openProperties) {
+        setPropertiesModalPath(selectPath ?? path);
+      }
+      if (selectPath) {
+        announce(`Mostrando ${selectPath.split('/').pop() ?? selectPath}`);
+      }
+    })
+      .then((fn) => {
+        unlisten = fn;
       })
       .catch(() => {
         // Ignore outside Tauri runtime
       });
-  }, [loadDirectoryIntoPane]);
+
+    return () => {
+      unlisten?.();
+    };
+  }, [activeTab.id, activeTab.activeSlot, loadDirectoryIntoPane, announce]);
 
   // Keep inspector synced with active folder or single selected folder when open
   useEffect(() => {
@@ -305,6 +378,49 @@ export function Explorer() {
     },
     [activeTab, loadDirectoryIntoPane, refreshPlaces],
   );
+
+  // Listen for external OS file drops onto the Ferrum window
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    try {
+      void getCurrentWebview()
+        .onDragDropEvent((event) => {
+          const payload = event.payload;
+          if (payload.type === 'over' || payload.type === 'enter') {
+            setDragOver(true);
+            return;
+          }
+          setDragOver(false);
+          if (payload.type === 'drop' && payload.paths.length > 0) {
+            const targetDir = activePane.mode === 'directory' ? activePane.path : '';
+            if (!targetDir) {
+              announce('Abre una carpeta para soltar archivos aquí');
+              return;
+            }
+            void copyItems(payload.paths, targetDir)
+              .then((res) => {
+                announce(`Se importaron ${res.affectedCount} archivo(s)`);
+                refreshActivePanes();
+              })
+              .catch((err) => {
+                announce(err instanceof Error ? err.message : 'No se pudieron copiar los archivos');
+              });
+          }
+        })
+        .then((fn) => {
+          unlisten = fn;
+        })
+        .catch(() => {
+          // Ignore outside Tauri runtime
+        });
+    } catch {
+      // Ignore outside Tauri runtime
+    }
+
+    return () => {
+      unlisten?.();
+    };
+  }, [activePane.mode, activePane.path, announce, refreshActivePanes]);
 
   const navigateSlot = useCallback(
     (slot: PaneSlot, path: string) => {
@@ -502,6 +618,9 @@ export function Explorer() {
       const targets = pathsOverride ?? activePane.selectedPaths;
       if (targets.length === 0) return;
       setClipboard({ operation, paths: targets });
+      void syncSystemClipboard(targets, operation).catch(() => {
+        // Best effort OS clipboard sync
+      });
       announce(
         operation === 'copy'
           ? `${targets.length} elemento(s) copiado(s)`
@@ -513,15 +632,28 @@ export function Explorer() {
 
   const handlePaste = useCallback(
     async (destinationOverride?: string) => {
-      if (!clipboard || clipboard.paths.length === 0) return;
       const dest = destinationOverride ?? activePane.path;
       if (!dest) return;
+
+      let effective = clipboard;
+      if (!effective || effective.paths.length === 0) {
+        try {
+          const osClip = await readSystemClipboardFiles();
+          if (osClip && osClip.paths.length > 0) {
+            effective = { operation: osClip.operation, paths: osClip.paths };
+          }
+        } catch {
+          // Ignore OS clipboard read failure
+        }
+      }
+      if (!effective || effective.paths.length === 0) return;
+
       try {
-        if (clipboard.operation === 'copy') {
-          const res = await copyItems(clipboard.paths, dest);
+        if (effective.operation === 'copy') {
+          const res = await copyItems(effective.paths, dest);
           announce(`Se copiaron ${res.affectedCount} elemento(s)`);
         } else {
-          const res = await moveItems(clipboard.paths, dest);
+          const res = await moveItems(effective.paths, dest);
           setClipboard(null);
           setCanUndo(true);
           announce(`Se movieron ${res.affectedCount} elemento(s)`);
@@ -1017,8 +1149,12 @@ export function Explorer() {
         />
 
         <main
-          className="flex min-w-0 flex-1 overflow-hidden"
-          style={{ backgroundColor: 'var(--surface-canvas)' }}
+          className="relative flex min-w-0 flex-1 overflow-hidden"
+          style={{
+            backgroundColor: 'var(--surface-canvas)',
+            outline: dragOver ? '2px dashed var(--accent)' : 'none',
+            outlineOffset: '-4px',
+          }}
         >
           {activePane.mode === 'home' && !activeTab.splitEnabled ? (
             <div className="min-w-0 flex-1 overflow-hidden">

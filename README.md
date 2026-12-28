@@ -46,10 +46,22 @@ Para instalar sin `sudo` usando el `.tar.xz` portable en `~/.local/bin/ferrum`:
 curl -fsSL https://raw.githubusercontent.com/victoraranguren/ferrum-files/main/install.sh | bash -s -- --user
 ```
 
-### Descarga directa (Beta `v0.1.0-beta.1`)
+### Descarga directa (Beta `v0.1.0-beta.2`)
 
-- **Debian / Ubuntu:** [`ferrum-files_0.1.0-beta.1_amd64.deb`](https://github.com/victoraranguren/ferrum-files/releases/download/v0.1.0-beta.1/ferrum-files_0.1.0-beta.1_amd64.deb)
-- **Linux genérico (Fedora, Arch, etc.):** [`ferrum-files_0.1.0-beta.1_linux_x86_64.tar.xz`](https://github.com/victoraranguren/ferrum-files/releases/download/v0.1.0-beta.1/ferrum-files_0.1.0-beta.1_linux_x86_64.tar.xz)
+- **Debian / Ubuntu:** [`ferrum-files_0.1.0-beta.2_amd64.deb`](https://github.com/victoraranguren/ferrum-files/releases/download/v0.1.0-beta.2/ferrum-files_0.1.0-beta.2_amd64.deb)
+- **Linux genérico (Fedora, Arch, etc.):** [`ferrum-files_0.1.0-beta.2_linux_x86_64.tar.xz`](https://github.com/victoraranguren/ferrum-files/releases/download/v0.1.0-beta.2/ferrum-files_0.1.0-beta.2_linux_x86_64.tar.xz)
+
+### Integración con navegadores (Portal `FileChooser` y "Mostrar en carpeta")
+
+Ferrum Files es compatible con navegadores (Chrome, Chromium, Brave, Firefox y apps Electron) para **subir archivos**, **guardar archivos**, **seleccionar carpetas**, **mostrar descargas en carpeta (`org.freedesktop.FileManager1`)**, **pegar archivos desde `Ctrl+C` (`text/uri-list`)** y **arrastrar/soltar archivos externos**.
+
+```bash
+# Activar integración con navegadores y carpetas
+bash scripts/enable-browser-integration.sh
+
+# Revertir en cualquier momento
+bash scripts/disable-browser-integration.sh
+```
 
 ### Compilar desde código fuente (sin `sudo`)
 

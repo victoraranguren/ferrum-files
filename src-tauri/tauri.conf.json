@@ -44,7 +44,11 @@
       "deb": {
         "section": "utils",
         "priority": "optional",
-        "desktopTemplate": "linux/ferrum-files.desktop.hbs"
+        "desktopTemplate": "linux/ferrum-files.desktop.hbs",
+        "files": {
+          "/usr/share/xdg-desktop-portal/portals/ferrum.portal": "linux/ferrum.portal",
+          "/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.ferrum.service": "linux/org.freedesktop.impl.portal.desktop.ferrum.service"
+        }
       }
     }
   }

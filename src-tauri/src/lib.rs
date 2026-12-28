@@ -1,16 +1,113 @@
 pub mod core;
+pub mod desktop_integration;
 pub mod filesystem;
 pub mod folder_analyzer;
 pub mod pc_cleaner;
 pub mod shared;
 
 use crate::core::state::AppState;
+use crate::desktop_integration::cli::CliMode;
+use crate::desktop_integration::domain::{PickerRequest, PickerResult, StartupContext};
+use std::fs;
+use tauri::{LogicalSize, Manager, WindowEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let mode = desktop_integration::cli::parse_cli();
+    run_with_cli(mode);
+}
+
+pub fn run_with_cli(cli_mode: CliMode) {
+    let (startup_context, picker_response_path) = match cli_mode {
+        CliMode::Picker {
+            request_file,
+            response_file,
+        } => {
+            let picker_req = fs::read_to_string(&request_file)
+                .ok()
+                .and_then(|json| serde_json::from_str::<PickerRequest>(&json).ok());
+            let startup_path = picker_req
+                .as_ref()
+                .and_then(|req| req.current_folder.clone());
+            (
+                StartupContext {
+                    mode: "picker".to_string(),
+                    startup_path,
+                    select_path: None,
+                    open_properties: false,
+                    picker_request: picker_req,
+                },
+                Some(response_file),
+            )
+        }
+        CliMode::Explorer {
+            startup_path,
+            select_path,
+            open_properties,
+            ..
+        } => (
+            StartupContext {
+                mode: "explorer".to_string(),
+                startup_path,
+                select_path,
+                open_properties,
+                picker_request: None,
+            },
+            None,
+        ),
+        CliMode::PortalDaemon => (StartupContext::default(), None),
+    };
+
+    let is_picker = startup_context.mode == "picker";
+    let picker_title = startup_context
+        .picker_request
+        .as_ref()
+        .map(|req| format!("{} - Ferrum Files", req.title))
+        .unwrap_or_else(|| "Ferrum Files".to_string());
+    let close_response_path = picker_response_path.clone();
+
     tauri::Builder::default()
-        .manage(AppState::default())
+        .manage(AppState::new(startup_context, picker_response_path))
+        .setup(move |app| {
+            if is_picker {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.set_title(&picker_title);
+                    let _ = window.set_size(LogicalSize::new(980.0, 640.0));
+                    let _ = window.center();
+                }
+            } else {
+                desktop_integration::dbus_filemanager::spawn_filemanager_dbus_service(
+                    app.handle().clone(),
+                );
+            }
+            Ok(())
+        })
+        .on_window_event(move |window, event| {
+            if is_picker {
+                if let WindowEvent::CloseRequested { .. } = event {
+                    let state = window.state::<AppState>();
+                    if !state.is_picker_submitted() {
+                        if let Some(ref res_path) = close_response_path {
+                            let cancelled = PickerResult {
+                                cancelled: true,
+                                paths: Vec::new(),
+                            };
+                            if let Ok(json) = serde_json::to_string(&cancelled) {
+                                let tmp = res_path.with_extension("json.tmp");
+                                let _ = fs::write(&tmp, json);
+                                let _ = fs::rename(&tmp, res_path);
+                            }
+                            state.mark_picker_submitted();
+                        }
+                    }
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
+            desktop_integration::commands::get_startup_context,
+            desktop_integration::commands::submit_picker_result,
+            desktop_integration::commands::sync_system_clipboard,
+            desktop_integration::commands::read_system_clipboard_files,
             filesystem::commands::get_startup_path,
             filesystem::commands::get_places_and_drives,
             filesystem::commands::list_directory,

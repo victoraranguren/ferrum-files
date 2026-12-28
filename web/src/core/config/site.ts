@@ -14,14 +14,14 @@ const rawSiteUrl =
     : "https://ferrum-files.vercel.app";
 
 const githubRepo = "https://github.com/victoraranguren/ferrum-files";
-const releaseTag = "v0.1.0-beta.1";
-const debFilename = "ferrum-files_0.1.0-beta.1_amd64.deb";
-const tarballFilename = "ferrum-files_0.1.0-beta.1_linux_x86_64.tar.xz";
+const releaseTag = "v0.1.0-beta.2";
+const debFilename = "ferrum-files_0.1.0-beta.2_amd64.deb";
+const tarballFilename = "ferrum-files_0.1.0-beta.2_linux_x86_64.tar.xz";
 
 export const SITE_CONFIG = {
   name: "Ferrum Files",
   command: "ferrum",
-  version: "0.1.0-beta.1",
+  version: "0.1.0-beta.2",
   releaseTag,
   siteUrl: rawSiteUrl.replace(/\/+$/, ""),
   githubRepo,

@@ -7,8 +7,11 @@ use crate::filesystem::service;
 use tauri::State;
 
 #[tauri::command]
-pub async fn get_startup_path() -> FerrumResult<Option<String>> {
-    Ok(service::get_startup_path())
+pub async fn get_startup_path(state: State<'_, AppState>) -> FerrumResult<Option<String>> {
+    Ok(state
+        .startup_context()
+        .startup_path
+        .or_else(service::get_startup_path))
 }
 
 #[tauri::command]

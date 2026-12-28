@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Clock,
@@ -13,6 +13,8 @@ import type { FileCategory, FolderAnalysis, HeavyFile } from '@/shared/types/fil
 import { CATEGORY_META, formatBytes, formatDateShort, parentDirectoryOf } from '@/shared/lib/format';
 import { ModalDialog } from '@/shared/components/modal-dialog';
 import { FileIcon } from '@/shared/components/file-icon';
+import { TriStateCheckbox } from '@/shared/components/tri-state-checkbox';
+import { getGroupSelectionState, toggleGroupSelection } from '@/shared/lib/bulk-selection';
 import {
   analyzeFolder,
   listFolderCategoryFiles,
@@ -49,6 +51,7 @@ export function FolderProperties({
   const [activeCategory, setActiveCategory] = useState<FileCategory | null>(null);
   const [categoryFiles, setCategoryFiles] = useState<HeavyFile[]>([]);
   const [loadingCategory, setLoadingCategory] = useState(false);
+  const [selectedCategoryPaths, setSelectedCategoryPaths] = useState<Set<string>>(new Set());
 
   const [listMode, setListMode] = useState<'files' | 'children'>('files');
 
@@ -57,6 +60,7 @@ export function FolderProperties({
     setError(null);
     setActiveCategory(null);
     setCategoryFiles([]);
+    setSelectedCategoryPaths(new Set());
     try {
       const result = await analyzeFolder(path);
       setAnalysis(result);
@@ -78,6 +82,7 @@ export function FolderProperties({
   const handleSelectCategory = useCallback(
     async (category: FileCategory | null) => {
       setActiveCategory(category);
+      setSelectedCategoryPaths(new Set());
       if (!category || !targetPath) {
         setCategoryFiles([]);
         return;
@@ -94,6 +99,29 @@ export function FolderProperties({
     },
     [targetPath],
   );
+
+  const allCategoryPaths = useMemo(() => categoryFiles.map((f) => f.path), [categoryFiles]);
+  const totalCategoryBytes = useMemo(
+    () => categoryFiles.reduce((acc, f) => acc + f.bytes, 0),
+    [categoryFiles],
+  );
+  const selectedCategorySummary = useMemo(() => {
+    const matched = categoryFiles.filter((f) => selectedCategoryPaths.has(f.path));
+    return {
+      paths: matched.map((f) => f.path),
+      labels: matched.map((f) => `${f.name} (${formatBytes(f.bytes)})`),
+      bytes: matched.reduce((acc, f) => acc + f.bytes, 0),
+    };
+  }, [categoryFiles, selectedCategoryPaths]);
+
+  const toggleCategoryFile = (path: string) => {
+    setSelectedCategoryPaths((prev) => {
+      const next = new Set(prev);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  };
 
   const bodyContent = !targetPath ? null : loading && !analysis ? (
     <div className="flex flex-col items-center justify-center gap-3 py-14">
@@ -215,62 +243,119 @@ export function FolderProperties({
               Sin archivos en esta categoría.
             </p>
           ) : (
-            <div className="space-y-1.5">
-              {categoryFiles.map((file) => (
-                <div
-                  key={file.path}
-                  className="flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2"
-                  style={{
-                    borderColor: 'var(--border-subtle)',
-                    backgroundColor: 'var(--surface-card)',
-                  }}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <FileIcon isDir={false} category={file.category} className="h-3.5 w-3.5 shrink-0" />
-                      <span
-                        className="truncate text-xs font-medium"
-                        style={{ color: 'var(--text-primary)' }}
-                        title={file.path}
-                      >
-                        {file.name}
-                      </span>
-                    </div>
-                    <p
-                      className="mt-0.5 truncate font-mono text-2xs"
-                      style={{ color: 'var(--text-muted)' }}
-                    >
-                      {file.relativePath}
-                    </p>
-                  </div>
+            <div className="space-y-2">
+              <div
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2"
+                style={{
+                  borderColor: 'var(--border-subtle)',
+                  backgroundColor: 'var(--surface-card)',
+                }}
+              >
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs">
+                  <TriStateCheckbox
+                    state={getGroupSelectionState(selectedCategoryPaths, allCategoryPaths)}
+                    onChange={() =>
+                      setSelectedCategoryPaths((prev) =>
+                        toggleGroupSelection(prev, allCategoryPaths),
+                      )
+                    }
+                    ariaLabel={`Seleccionar todos en ${CATEGORY_META[activeCategory].label}`}
+                  />
+                  <span style={{ color: 'var(--text-primary)' }}>
+                    Seleccionar todos en {CATEGORY_META[activeCategory].label}
+                  </span>
+                  <span className="tabular-nums text-2xs" style={{ color: 'var(--text-muted)' }}>
+                    ({categoryFiles.length} · {formatBytes(totalCategoryBytes)})
+                  </span>
+                </label>
 
-                  <div className="flex shrink-0 items-center gap-1">
-                    <span className="tabular-nums mr-1 text-xs font-semibold">
-                      {formatBytes(file.bytes)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onNavigateToFolder(parentDirectoryOf(file.path))}
-                      title="Ir a la carpeta"
-                      aria-label={`Ir a carpeta de ${file.name}`}
-                      className="ferrum-btn ferrum-hoverable inline-flex h-7 w-7 items-center justify-center rounded-md"
-                      style={{ color: 'var(--text-secondary)' }}
+                {selectedCategorySummary.paths.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onRequestTrash(
+                        selectedCategorySummary.paths,
+                        selectedCategorySummary.labels,
+                        selectedCategorySummary.bytes,
+                      )
+                    }
+                    className="ferrum-btn inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-2xs font-semibold text-white"
+                    style={{ backgroundColor: 'var(--danger)' }}
+                  >
+                    <Trash2 className="h-3 w-3" aria-hidden="true" />
+                    Mover {selectedCategorySummary.paths.length} a papelera (
+                    {formatBytes(selectedCategorySummary.bytes)})
+                  </button>
+                ) : null}
+              </div>
+
+              <div className="space-y-1.5">
+                {categoryFiles.map((file) => {
+                  const checked = selectedCategoryPaths.has(file.path);
+                  return (
+                    <div
+                      key={file.path}
+                      className="flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2"
+                      style={{
+                        borderColor: checked ? 'var(--accent)' : 'var(--border-subtle)',
+                        backgroundColor: checked ? 'var(--surface-selected)' : 'var(--surface-card)',
+                      }}
                     >
-                      <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onRequestTrash([file.path], [file.name], file.bytes)}
-                      title="Enviar a la papelera"
-                      aria-label={`Mover ${file.name} a la papelera`}
-                      className="ferrum-btn ferrum-hoverable inline-flex h-7 w-7 items-center justify-center rounded-md"
-                      style={{ color: 'var(--danger)' }}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-              ))}
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleCategoryFile(file.path)}
+                        aria-label={`Seleccionar ${file.name}`}
+                        className="shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <FileIcon isDir={false} category={file.category} className="h-3.5 w-3.5 shrink-0" />
+                          <span
+                            className="truncate text-xs font-medium"
+                            style={{ color: 'var(--text-primary)' }}
+                            title={file.path}
+                          >
+                            {file.name}
+                          </span>
+                        </div>
+                        <p
+                          className="mt-0.5 truncate font-mono text-2xs"
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          {file.relativePath}
+                        </p>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1">
+                        <span className="tabular-nums mr-1 text-xs font-semibold">
+                          {formatBytes(file.bytes)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onNavigateToFolder(parentDirectoryOf(file.path))}
+                          title="Ir a la carpeta"
+                          aria-label={`Ir a carpeta de ${file.name}`}
+                          className="ferrum-btn ferrum-hoverable inline-flex h-7 w-7 items-center justify-center rounded-md"
+                          style={{ color: 'var(--text-secondary)' }}
+                        >
+                          <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onRequestTrash([file.path], [file.name], file.bytes)}
+                          title="Enviar a la papelera"
+                          aria-label={`Mover ${file.name} a la papelera`}
+                          className="ferrum-btn ferrum-hoverable inline-flex h-7 w-7 items-center justify-center rounded-md"
+                          style={{ color: 'var(--danger)' }}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
         </section>

@@ -5,13 +5,32 @@ import {
   DirectoryListingSchema,
   FileEntrySchema,
   PlacesSummarySchema,
+  SystemClipboardFilesSchema,
   UndoResultSchema,
   type BatchOpResult,
   type DirectoryListing,
   type FileEntry,
   type PlacesSummary,
+  type SystemClipboardFiles,
   type UndoResult,
 } from '@/shared/types/file-system';
+
+export async function syncSystemClipboard(
+  paths: string[],
+  operation: 'copy' | 'cut',
+): Promise<void> {
+  await invokeValidated('sync_system_clipboard', z.null().or(z.undefined()), {
+    paths,
+    operation,
+  });
+}
+
+export async function readSystemClipboardFiles(): Promise<SystemClipboardFiles | null> {
+  return invokeValidated(
+    'read_system_clipboard_files',
+    SystemClipboardFilesSchema.nullable(),
+  );
+}
 
 export async function getStartupPath(): Promise<string | null> {
   return invokeValidated('get_startup_path', z.string().nullable());

@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { FolderOpen, Loader2, Play, Trash2 } from 'lucide-react';
 import type { DevBloatReport } from '@/features/pc-cleaner/types/cleaner';
+import { TriStateCheckbox } from '@/shared/components/tri-state-checkbox';
+import { getGroupSelectionState, toggleGroupSelection } from '@/shared/lib/bulk-selection';
 import { CATEGORY_META, formatBytes, formatDaysAgo } from '@/shared/lib/format';
 
 interface DevBloatPanelProps {
@@ -37,6 +39,27 @@ export function DevBloatPanel({
       new Set(report.items.filter((i) => i.daysSinceTouch >= minDays).map((i) => i.path)),
     );
   };
+
+  const allPaths = useMemo(() => report?.items.map((i) => i.path) ?? [], [report]);
+
+  const kindGroups = useMemo(() => {
+    if (!report) return [];
+    const map = new Map<string, { kind: string; paths: string[]; bytes: number }>();
+    for (const item of report.items) {
+      const existing = map.get(item.kind);
+      if (existing) {
+        existing.paths.push(item.path);
+        existing.bytes += item.bytes;
+      } else {
+        map.set(item.kind, {
+          kind: item.kind,
+          paths: [item.path],
+          bytes: item.bytes,
+        });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.bytes - a.bytes);
+  }, [report]);
 
   const selectedSummary = useMemo(() => {
     if (!report) return { paths: [] as string[], labels: [] as string[], bytes: 0 };
@@ -148,6 +171,47 @@ export function DevBloatPanel({
             </div>
           </div>
 
+          {kindGroups.length > 0 ? (
+            <div
+              className="flex flex-wrap items-center gap-2 rounded-xl border px-3.5 py-2.5"
+              style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--surface-panel)' }}
+            >
+              <span className="mr-1 text-2xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                Seleccionar por tipo:
+              </span>
+              {kindGroups.map((group) => {
+                const state = getGroupSelectionState(selected, group.paths);
+                return (
+                  <label
+                    key={group.kind}
+                    className="ferrum-hoverable inline-flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1 text-2xs"
+                    style={{
+                      borderColor: state !== 'none' ? 'var(--accent)' : 'var(--border-subtle)',
+                      backgroundColor:
+                        state !== 'none' ? 'var(--surface-selected)' : 'var(--surface-card)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    <TriStateCheckbox
+                      state={state}
+                      onChange={() => setSelected((prev) => toggleGroupSelection(prev, group.paths))}
+                      ariaLabel={`Seleccionar todos los ${group.kind}`}
+                    />
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: CATEGORY_META.devBuild.color }}
+                      aria-hidden="true"
+                    />
+                    <span className="font-medium">{group.kind}</span>
+                    <span className="tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                      {group.paths.length} · {formatBytes(group.bytes)}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          ) : null}
+
           {report.items.length === 0 ? (
             <p className="py-10 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
               No se detectaron carpetas regenerables pesadas en {report.rootPath}.
@@ -167,7 +231,13 @@ export function DevBloatPanel({
                       backgroundColor: 'var(--surface-panel)',
                     }}
                   >
-                    <th className="w-9 px-3 py-2.5" aria-label="Seleccionar" />
+                    <th className="w-9 px-3 py-2.5">
+                      <TriStateCheckbox
+                        state={getGroupSelectionState(selected, allPaths)}
+                        onChange={() => setSelected((prev) => toggleGroupSelection(prev, allPaths))}
+                        ariaLabel="Seleccionar todos los artefactos Dev Bloat"
+                      />
+                    </th>
                     <th className="px-3 py-2.5">Proyecto y carpeta</th>
                     <th className="px-3 py-2.5">Tipo</th>
                     <th className="px-3 py-2.5">Última actividad</th>

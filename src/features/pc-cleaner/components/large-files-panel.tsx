@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react';
 import { ExternalLink, FolderOpen, Loader2, Play, Trash2 } from 'lucide-react';
 import type { LargeFilesReport } from '@/features/pc-cleaner/types/cleaner';
+import type { FileCategory } from '@/shared/types/file-system';
 import { FileIcon } from '@/shared/components/file-icon';
+import { TriStateCheckbox } from '@/shared/components/tri-state-checkbox';
+import { getGroupSelectionState, toggleGroupSelection } from '@/shared/lib/bulk-selection';
 import {
   CATEGORY_META,
   formatBytes,
@@ -44,6 +47,27 @@ export function LargeFilesPanel({
       return next;
     });
   };
+
+  const allPaths = useMemo(() => report?.items.map((i) => i.path) ?? [], [report]);
+
+  const categoryGroups = useMemo(() => {
+    if (!report) return [];
+    const map = new Map<FileCategory, { category: FileCategory; paths: string[]; bytes: number }>();
+    for (const item of report.items) {
+      const existing = map.get(item.category);
+      if (existing) {
+        existing.paths.push(item.path);
+        existing.bytes += item.bytes;
+      } else {
+        map.set(item.category, {
+          category: item.category,
+          paths: [item.path],
+          bytes: item.bytes,
+        });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.bytes - a.bytes);
+  }, [report]);
 
   const selectedSummary = useMemo(() => {
     if (!report) return { paths: [] as string[], labels: [] as string[], bytes: 0 };
@@ -151,6 +175,48 @@ export function LargeFilesPanel({
             ) : null}
           </div>
 
+          {categoryGroups.length > 0 ? (
+            <div
+              className="flex flex-wrap items-center gap-2 rounded-xl border px-3.5 py-2.5"
+              style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--surface-panel)' }}
+            >
+              <span className="mr-1 text-2xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                Seleccionar por categoría:
+              </span>
+              {categoryGroups.map((group) => {
+                const state = getGroupSelectionState(selected, group.paths);
+                const meta = CATEGORY_META[group.category];
+                return (
+                  <label
+                    key={group.category}
+                    className="ferrum-hoverable inline-flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1 text-2xs"
+                    style={{
+                      borderColor: state !== 'none' ? 'var(--accent)' : 'var(--border-subtle)',
+                      backgroundColor:
+                        state !== 'none' ? 'var(--surface-selected)' : 'var(--surface-card)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    <TriStateCheckbox
+                      state={state}
+                      onChange={() => setSelected((prev) => toggleGroupSelection(prev, group.paths))}
+                      ariaLabel={`Seleccionar todos los archivos de ${meta.label}`}
+                    />
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: meta.color }}
+                      aria-hidden="true"
+                    />
+                    <span className="font-medium">{meta.shortLabel}</span>
+                    <span className="tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                      {group.paths.length} · {formatBytes(group.bytes)}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          ) : null}
+
           {report.items.length === 0 ? (
             <p className="py-10 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
               No se encontraron archivos mayores a {report.minSizeMb} MB en esta ruta.
@@ -170,7 +236,13 @@ export function LargeFilesPanel({
                       backgroundColor: 'var(--surface-panel)',
                     }}
                   >
-                    <th className="w-9 px-3 py-2.5" aria-label="Seleccionar" />
+                    <th className="w-9 px-3 py-2.5">
+                      <TriStateCheckbox
+                        state={getGroupSelectionState(selected, allPaths)}
+                        onChange={() => setSelected((prev) => toggleGroupSelection(prev, allPaths))}
+                        ariaLabel="Seleccionar todos los archivos grandes"
+                      />
+                    </th>
                     <th className="px-3 py-2.5">Archivo</th>
                     <th className="px-3 py-2.5">Categoría</th>
                     <th className="px-3 py-2.5">Modificado</th>

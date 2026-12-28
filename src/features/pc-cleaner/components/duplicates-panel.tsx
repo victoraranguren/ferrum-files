@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react';
 import { FolderOpen, Loader2, Play, Sparkles, Trash2 } from 'lucide-react';
 import type { DuplicateScanReport } from '@/features/pc-cleaner/types/cleaner';
+import type { FileCategory } from '@/shared/types/file-system';
 import { FileIcon } from '@/shared/components/file-icon';
-import { formatBytes, formatDateShort, parentDirectoryOf } from '@/shared/lib/format';
+import { TriStateCheckbox } from '@/shared/components/tri-state-checkbox';
+import { getGroupSelectionState, toggleGroupSelection } from '@/shared/lib/bulk-selection';
+import { CATEGORY_META, formatBytes, formatDateShort, parentDirectoryOf } from '@/shared/lib/format';
 
 interface DuplicatesPanelProps {
   rootPath: string;
@@ -41,6 +44,27 @@ export function DuplicatesPanel({
     }
     setSelected(next);
   };
+
+  const categoryGroups = useMemo(() => {
+    if (!report) return [];
+    const map = new Map<FileCategory, { category: FileCategory; copyPaths: string[]; bytes: number }>();
+    for (const group of report.groups) {
+      const copies = group.files.slice(1).map((f) => f.path);
+      if (copies.length === 0) continue;
+      const existing = map.get(group.category);
+      if (existing) {
+        existing.copyPaths.push(...copies);
+        existing.bytes += group.reclaimableBytes;
+      } else {
+        map.set(group.category, {
+          category: group.category,
+          copyPaths: copies,
+          bytes: group.reclaimableBytes,
+        });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.bytes - a.bytes);
+  }, [report]);
 
   const selectedSummary = useMemo(() => {
     if (!report) return { paths: [] as string[], labels: [] as string[], bytes: 0 };
@@ -150,6 +174,50 @@ export function DuplicatesPanel({
             </div>
           </div>
 
+          {categoryGroups.length > 0 ? (
+            <div
+              className="flex flex-wrap items-center gap-2 rounded-xl border px-3.5 py-2.5"
+              style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--surface-panel)' }}
+            >
+              <span className="mr-1 text-2xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                Seleccionar copias por categoría (conservando 1 original):
+              </span>
+              {categoryGroups.map((group) => {
+                const state = getGroupSelectionState(selected, group.copyPaths);
+                const meta = CATEGORY_META[group.category];
+                return (
+                  <label
+                    key={group.category}
+                    className="ferrum-hoverable inline-flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1 text-2xs"
+                    style={{
+                      borderColor: state !== 'none' ? 'var(--accent)' : 'var(--border-subtle)',
+                      backgroundColor:
+                        state !== 'none' ? 'var(--surface-selected)' : 'var(--surface-card)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    <TriStateCheckbox
+                      state={state}
+                      onChange={() =>
+                        setSelected((prev) => toggleGroupSelection(prev, group.copyPaths))
+                      }
+                      ariaLabel={`Seleccionar copias duplicadas de ${meta.label}`}
+                    />
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: meta.color }}
+                      aria-hidden="true"
+                    />
+                    <span className="font-medium">{meta.shortLabel}</span>
+                    <span className="tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                      {group.copyPaths.length} · {formatBytes(group.bytes)}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          ) : null}
+
           {report.groups.length === 0 ? (
             <p className="py-10 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
               Excelente: no se encontraron archivos duplicados mayores a 1 MB en {report.rootPath}.
@@ -172,7 +240,22 @@ export function DuplicatesPanel({
                       backgroundColor: 'var(--surface-panel)',
                     }}
                   >
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <TriStateCheckbox
+                        state={getGroupSelectionState(
+                          selected,
+                          group.files.slice(1).map((f) => f.path),
+                        )}
+                        onChange={() =>
+                          setSelected((prev) =>
+                            toggleGroupSelection(
+                              prev,
+                              group.files.slice(1).map((f) => f.path),
+                            ),
+                          )
+                        }
+                        ariaLabel={`Seleccionar copias redundantes del grupo ${group.hash}`}
+                      />
                       <FileIcon isDir={false} category={group.category} className="h-4 w-4 shrink-0" />
                       <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
                         {group.files.length} copias idénticas · {formatBytes(group.fileSize)} c/u
