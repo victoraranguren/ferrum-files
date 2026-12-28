@@ -74,6 +74,11 @@ jobs:
           DEB_SRC="$(ls src-tauri/target/release/bundle/deb/*.deb | head -n1)"
           cp "$DEB_SRC" "${OUT_DIR}/ferrum-files_${VERSION}_amd64.deb"
 
+          if ! strings src-tauri/target/release/ferrum | grep -q "/assets/index-"; then
+            echo "Error: src-tauri/target/release/ferrum does not contain embedded frontend assets." >&2
+            exit 1
+          fi
+
           cp src-tauri/target/release/ferrum "${STAGE}/bin/ferrum"
           chmod 755 "${STAGE}/bin/ferrum"
           cp src-tauri/icons/32x32.png "${STAGE}/share/icons/hicolor/32x32/apps/ferrum.png"

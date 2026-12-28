@@ -49,11 +49,16 @@ else
 fi
 
 echo "==> [3/4] Compilando binario nativo optimizado en Rust (release)..."
-cargo build --release --bin ferrum --manifest-path "$ROOT_DIR/src-tauri/Cargo.toml"
+cargo build --release --bin ferrum --features custom-protocol --manifest-path "$ROOT_DIR/src-tauri/Cargo.toml"
 
 BINARY_SRC="$ROOT_DIR/src-tauri/target/release/ferrum"
 if [ ! -f "$BINARY_SRC" ]; then
   echo "Error: no se generó el binario esperado en $BINARY_SRC" >&2
+  exit 1
+fi
+
+if command -v strings >/dev/null 2>&1 && ! strings "$BINARY_SRC" | grep -q "/assets/index-"; then
+  echo "Error: el binario compilado no contiene los assets embebidos del frontend (falta feature custom-protocol)." >&2
   exit 1
 fi
 
