@@ -96,7 +96,7 @@ export function PcCleaner({
               Limpiador Inteligente del PC
             </h1>
             <p className="mt-0.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
-              Motor paralelo en Rust para liberar espacio sin riesgo. Los escaneos siguen activos aunque cambies de pestaña.
+              Libera espacio sin riesgo enviando primero a la papelera. Los escaneos siguen activos aunque cambies de pestaña.
             </p>
           </div>
 

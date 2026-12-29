@@ -32,7 +32,7 @@ function normalizeError(err: unknown): FerrumIpcError {
     const maybeMessage =
       typeof (err as { message: unknown }).message === 'string'
         ? (err as { message: string }).message
-        : 'Error inesperado en el motor Rust';
+        : 'Error inesperado del sistema';
     return new FerrumIpcError(maybeCode, maybeMessage);
   }
   if (typeof err === 'string') {

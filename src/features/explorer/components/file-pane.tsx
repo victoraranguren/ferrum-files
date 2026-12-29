@@ -211,7 +211,7 @@ export function FilePane({
           style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--surface-card)', color: 'var(--accent-text)' }}
         >
           <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-          Calculando peso recursivo de subcarpetas en paralelo con Rust...
+          Calculando peso de subcarpetas...
         </div>
       ) : null}
 

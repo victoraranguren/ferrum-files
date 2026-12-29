@@ -127,7 +127,7 @@ export function FolderProperties({
     <div className="flex flex-col items-center justify-center gap-3 py-14">
       <Loader2 className="h-6 w-6 animate-spin" style={{ color: 'var(--accent)' }} />
       <p className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
-        Escaneando en paralelo con Rust...
+        Analizando carpeta...
       </p>
       <p className="max-w-xs truncate font-mono text-2xs" style={{ color: 'var(--text-muted)' }}>
         {targetPath}
@@ -182,7 +182,7 @@ export function FolderProperties({
         >
           <div className="flex items-center gap-1.5 text-2xs" style={{ color: 'var(--text-muted)' }}>
             <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-            Escaneo Rust
+            Escaneo
           </div>
           <p className="tabular-nums mt-1 text-sm font-bold" style={{ color: 'var(--success)' }}>
             {analysis.scanDurationMs} ms

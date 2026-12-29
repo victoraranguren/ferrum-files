@@ -32,7 +32,7 @@ export function HomeView({
               Inicio
             </h1>
             <p className="mt-0.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
-              Acceso rápido a tus carpetas, estado de almacenamiento y limpieza en Rust.
+              Acceso rápido a tus carpetas, discos y herramientas de limpieza.
             </p>
           </div>
           <button
