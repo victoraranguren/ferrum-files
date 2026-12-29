@@ -58,6 +58,22 @@ describe('theme config helpers', () => {
     }
   });
 
+  it('includes a valid SVG character silhouette layer in all Shonen and Seinen wallpapers', () => {
+    const animeWallpapers = STOCK_WALLPAPERS.filter(
+      (w) => w.category === 'shonen' || w.category === 'seinen',
+    );
+    expect(animeWallpapers).toHaveLength(10);
+
+    for (const wp of animeWallpapers) {
+      const encoded = wp.dataUrl.split(',')[1] ?? '';
+      const svg = decodeURIComponent(encoded).trim();
+      expect(svg.startsWith('<svg')).toBe(true);
+      expect(svg.endsWith('</svg>')).toBe(true);
+      expect(svg).toContain('id="character"');
+      expect(svg).not.toMatch(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/);
+    }
+  });
+
   it('resolves stock SVG wallpapers and local custom paths via ferrum-media', () => {
     expect(resolveWallpaperCssUrl('none', '')).toBeNull();
     expect(resolveWallpaperCssUrl('aurora-peaks', '')).toContain('data:image/svg+xml');
