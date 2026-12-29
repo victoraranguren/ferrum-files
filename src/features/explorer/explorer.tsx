@@ -40,8 +40,7 @@ import {
   unmountDrive,
 } from '@/features/explorer/services/explorer-ipc';
 import { TabStrip } from '@/features/explorer/components/tab-strip';
-import { CommandBar } from '@/features/explorer/components/command-bar';
-import { AddressBar } from '@/features/explorer/components/address-bar';
+import { UnifiedToolbar } from '@/features/explorer/components/unified-toolbar';
 import { Sidebar } from '@/features/explorer/components/sidebar';
 import { HomeView } from '@/features/explorer/components/home-view';
 import { FilePane } from '@/features/explorer/components/file-pane';
@@ -1342,7 +1341,17 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
         onResetAppearance={resetAppearance}
       />
 
-      <CommandBar
+      <UnifiedToolbar
+        mode={activePane.mode}
+        path={activePane.path}
+        breadcrumbs={activePane.listing?.breadcrumbs ?? []}
+        canGoBack={activePane.historyIndex > 0}
+        canGoForward={activePane.historyIndex < activePane.history.length - 1}
+        canGoUp={Boolean(activePane.listing?.parentPath)}
+        loading={activePane.loading}
+        filterQuery={activePane.filterQuery}
+        editingPathTrigger={editingPathTrigger}
+        searchFocusTrigger={searchFocusTrigger}
         inDirectory={activePane.mode === 'directory'}
         selectionCount={activePane.selectedPaths.length}
         hasClipboard={Boolean(clipboard && clipboard.paths.length > 0)}
@@ -1356,6 +1365,30 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
         layoutMode={layoutMode}
         sortField={sortField}
         sortDirection={sortDirection}
+        onBack={handleBack}
+        onForward={handleForward}
+        onUp={handleUp}
+        onRefresh={() => refreshActivePanes()}
+        onNavigate={navigateActive}
+        onFilterChange={(val) =>
+          updatePane(activeTab.id, activeTab.activeSlot, (prev) => ({
+            ...prev,
+            filterQuery: val,
+          }))
+        }
+        onDeepSearch={(q) => void handleDeepSearch(q)}
+        onClearSearch={() => {
+          if (activePane.mode === 'search' && activePane.path) {
+            void loadDirectoryIntoPane(activeTab.id, activeTab.activeSlot, activePane.path, {
+              pushHistory: false,
+            });
+          } else {
+            updatePane(activeTab.id, activeTab.activeSlot, (prev) => ({
+              ...prev,
+              filterQuery: '',
+            }));
+          }
+        }}
         onNewFolder={() => handleOpenNamePrompt('new-folder')}
         onNewFile={() => handleOpenNamePrompt('new-file')}
         onCut={() => handleCopyOrCut('cut')}
@@ -1390,43 +1423,6 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
         onChangeSort={handleSortClick}
         onToggleLayout={() => setLayoutMode((m) => (m === 'details' ? 'grid' : 'details'))}
         onOpenCleaner={handleGoCleaner}
-      />
-
-      <AddressBar
-        mode={activePane.mode}
-        path={activePane.path}
-        breadcrumbs={activePane.listing?.breadcrumbs ?? []}
-        canGoBack={activePane.historyIndex > 0}
-        canGoForward={activePane.historyIndex < activePane.history.length - 1}
-        canGoUp={Boolean(activePane.listing?.parentPath)}
-        loading={activePane.loading}
-        filterQuery={activePane.filterQuery}
-        editingPathTrigger={editingPathTrigger}
-        searchFocusTrigger={searchFocusTrigger}
-        onBack={handleBack}
-        onForward={handleForward}
-        onUp={handleUp}
-        onRefresh={() => refreshActivePanes()}
-        onNavigate={navigateActive}
-        onFilterChange={(val) =>
-          updatePane(activeTab.id, activeTab.activeSlot, (prev) => ({
-            ...prev,
-            filterQuery: val,
-          }))
-        }
-        onDeepSearch={(q) => void handleDeepSearch(q)}
-        onClearSearch={() => {
-          if (activePane.mode === 'search' && activePane.path) {
-            void loadDirectoryIntoPane(activeTab.id, activeTab.activeSlot, activePane.path, {
-              pushHistory: false,
-            });
-          } else {
-            updatePane(activeTab.id, activeTab.activeSlot, (prev) => ({
-              ...prev,
-              filterQuery: '',
-            }));
-          }
-        }}
       />
 
       {/* Main Workspace */}

@@ -99,7 +99,7 @@ if [ ! -f "/usr/share/xdg-desktop-portal/portals/ferrum.portal" ]; then
   echo "  xdg-desktop-portal busca archivos .portal en /usr/share/xdg-desktop-portal/portals/."
   echo "  Para que Chrome/Firefox carguen el selector Ferrum de forma garantizada en todo el sistema,"
   echo "  instala el paquete .deb (que incluye /usr/share/xdg-desktop-portal/portals/ferrum.portal):"
-  echo "    sudo apt install ./ferrum-files_0.1.0-beta.7_amd64.deb"
+  echo "    sudo apt install ./ferrum-files_0.1.0-beta.8_amd64.deb"
   echo "  O copia manualmente el descriptor:"
   echo "    sudo cp ${PORTAL_DATA_DIR}/ferrum.portal /usr/share/xdg-desktop-portal/portals/"
 fi
