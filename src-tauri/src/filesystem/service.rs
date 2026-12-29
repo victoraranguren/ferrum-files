@@ -177,6 +177,18 @@ pub fn entry_from_path(path: &Path) -> FerrumResult<FileEntry> {
         classify_extension(extension.as_deref())
     };
 
+    let is_executable = {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            !is_dir && (meta.permissions().mode() & 0o111) != 0
+        }
+        #[cfg(not(unix))]
+        {
+            false
+        }
+    };
+
     Ok(FileEntry {
         name,
         path: path.display().to_string(),
@@ -188,6 +200,7 @@ pub fn entry_from_path(path: &Path) -> FerrumResult<FileEntry> {
         extension,
         category,
         readonly: meta.permissions().readonly(),
+        is_executable,
     })
 }
 

@@ -4,6 +4,7 @@ import { getCurrentWebview } from '@tauri-apps/api/webview';
 import type {
   DriveInfo,
   FileEntry,
+  InstalledApp,
   NavigateEvent,
   PlaceItem,
   StartupContext,
@@ -20,20 +21,27 @@ import type {
   SortField,
 } from '@/features/explorer/types/explorer';
 import {
+  compressItems,
   copyItems,
   createFile,
   createFolder,
+  createTemplatedFile,
   deleteItemsPermanently,
+  duplicateItems,
+  extractArchive,
   getPlacesAndDrives,
   getStartupPath,
+  listAvailableOpenApps,
   listDirectory,
   mountDrive,
   moveItems,
   openInTerminal,
   openItem,
+  openWithApp,
   readSystemClipboardFiles,
   renameItem,
   searchDirectory,
+  setFileExecutable,
   syncSystemClipboard,
   trashItems,
   undoLastAction,
@@ -52,6 +60,8 @@ import {
 import { StatusBar } from '@/features/explorer/components/status-bar';
 import { PreviewPane } from '@/features/explorer/components/preview-pane';
 import { ThemeStudioModal } from '@/features/explorer/components/theme-studio-modal';
+import { usePinnedPlaces } from '@/features/explorer/hooks/use-pinned-places';
+import { shellQuotePath } from '@/features/explorer/lib/context-menu-rules';
 import { WallpaperBackdrop } from '@/shared/components/wallpaper-backdrop';
 import { FolderProperties, computeDirectorySizes } from '@/features/folder-properties';
 import {
@@ -129,7 +139,9 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
   const [homePath, setHomePath] = useState<string>('');
   const [places, setPlaces] = useState<PlaceItem[]>([]);
   const [drives, setDrives] = useState<DriveInfo[]>([]);
+  const [availableApps, setAvailableApps] = useState<InstalledApp[]>([]);
   const [busyDriveId, setBusyDriveId] = useState<string | null>(null);
+  const { pinnedPlaces, pinnedPaths, isPinned, togglePin, unpin } = usePinnedPlaces();
 
   const [tabs, setTabs] = useState<ExplorerTab[]>(() => [
     {
@@ -298,7 +310,17 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
 
   useEffect(() => {
     void refreshPlaces();
+    void listAvailableOpenApps()
+      .then(setAvailableApps)
+      .catch(() => {
+        // Ignore outside Tauri runtime
+      });
   }, [refreshPlaces]);
+
+  const combinedPlaces = useMemo(() => {
+    const seen = new Set(places.map((p) => p.path));
+    return [...places, ...pinnedPlaces.filter((p) => !seen.has(p.path))];
+  }, [places, pinnedPlaces]);
 
   // Apply startup CLI context (`ferrum /path`, `--select`, `--properties`)
   const startupCheckedRef = useRef(false);
@@ -767,13 +789,14 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
   }, [announce, refreshActivePanes]);
 
   const requestTrash = useCallback(
-    (paths: string[], labels: string[], estimatedBytes?: number) => {
+    (paths: string[], labels: string[], estimatedBytes?: number, defaultPermanent = false) => {
       if (paths.length === 0) return;
       setDeleteRequest({
         paths,
         labels,
         estimatedBytes,
         allowPermanent: true,
+        defaultPermanent,
       });
     },
     [],
@@ -819,9 +842,27 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
         setNamePrompt({
           kind,
           title: 'Crear nuevo archivo',
-          placeholder: 'Ej. notas.md',
+          placeholder: 'Ej. notas.txt',
           initialValue: '',
           confirmLabel: 'Crear archivo',
+          targetPath: pathOverride ?? activePane.path,
+        });
+      } else if (kind === 'new-markdown') {
+        setNamePrompt({
+          kind,
+          title: 'Crear documento Markdown',
+          placeholder: 'Ej. README.md',
+          initialValue: 'notas.md',
+          confirmLabel: 'Crear Markdown',
+          targetPath: pathOverride ?? activePane.path,
+        });
+      } else if (kind === 'new-bash') {
+        setNamePrompt({
+          kind,
+          title: 'Crear script Bash ejecutable',
+          placeholder: 'Ej. script.sh',
+          initialValue: 'script.sh',
+          confirmLabel: 'Crear script',
           targetPath: pathOverride ?? activePane.path,
         });
       } else {
@@ -851,6 +892,12 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
         } else if (namePrompt.kind === 'new-file') {
           await createFile(namePrompt.targetPath, value);
           announce(`Archivo "${value}" creado`);
+        } else if (namePrompt.kind === 'new-markdown') {
+          await createTemplatedFile(namePrompt.targetPath, value, 'markdown');
+          announce(`Documento "${value}" creado`);
+        } else if (namePrompt.kind === 'new-bash') {
+          await createTemplatedFile(namePrompt.targetPath, value, 'bash');
+          announce(`Script ejecutable "${value}" creado`);
         } else {
           await renameItem(namePrompt.targetPath, value);
           setCanUndo(true);
@@ -903,7 +950,7 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
     if (target) setPropertiesModalPath(target);
   }, [activePane.mode, activePane.path, activePane.selectedPaths]);
 
-  const triggerTrashForSelection = useCallback(() => {
+  const triggerTrashForSelection = useCallback((defaultPermanent = false) => {
     if (activePane.selectedPaths.length === 0) return;
     const entriesMap = new Map(
       (activePane.listing?.entries ?? activePane.searchResults).map((e) => [e.path, e]),
@@ -913,8 +960,85 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
       (sum, p) => sum + (activePane.weightsByPath[p]?.bytes ?? entriesMap.get(p)?.size ?? 0),
       0,
     );
-    requestTrash(activePane.selectedPaths, labels, bytes);
+    requestTrash(activePane.selectedPaths, labels, bytes, defaultPermanent);
   }, [activePane, requestTrash]);
+
+  const handleDuplicate = useCallback(
+    async (pathsOverride?: string[]) => {
+      const targets = pathsOverride ?? activePane.selectedPaths;
+      if (targets.length === 0) return;
+      try {
+        const res = await duplicateItems(targets);
+        announce(`Se duplicaron ${res.affectedCount} elemento(s)`);
+        refreshActivePanes();
+      } catch (err) {
+        announce(err instanceof Error ? err.message : 'No se pudo duplicar');
+      }
+    },
+    [activePane.selectedPaths, announce, refreshActivePanes],
+  );
+
+  const handleSelectAll = useCallback(
+    (slotOverride?: PaneSlot) => {
+      const slot = slotOverride ?? activeTab.activeSlot;
+      const pane = activeTab[slot];
+      const source = pane.mode === 'search' ? pane.searchResults : (pane.listing?.entries ?? []);
+      const q = pane.mode === 'directory' ? pane.filterQuery.trim().toLowerCase() : '';
+      const paths = (q ? source.filter((e) => e.name.toLowerCase().includes(q)) : source).map(
+        (e) => e.path,
+      );
+      updatePane(activeTab.id, slot, (prev) => ({ ...prev, selectedPaths: paths }));
+    },
+    [activeTab, updatePane],
+  );
+
+  const handleInvertSelection = useCallback(
+    (slotOverride?: PaneSlot) => {
+      const slot = slotOverride ?? activeTab.activeSlot;
+      const pane = activeTab[slot];
+      const selected = new Set(pane.selectedPaths);
+      const source = pane.mode === 'search' ? pane.searchResults : (pane.listing?.entries ?? []);
+      const q = pane.mode === 'directory' ? pane.filterQuery.trim().toLowerCase() : '';
+      const paths = (q ? source.filter((e) => e.name.toLowerCase().includes(q)) : source)
+        .filter((e) => !selected.has(e.path))
+        .map((e) => e.path);
+      updatePane(activeTab.id, slot, (prev) => ({ ...prev, selectedPaths: paths }));
+    },
+    [activeTab, updatePane],
+  );
+
+  const handleOpenInOtherPane = useCallback(
+    (dirPath: string) => {
+      const otherSlot: PaneSlot = activeTab.activeSlot === 'primary' ? 'secondary' : 'primary';
+      if (!activeTab.splitEnabled) {
+        setTabs((prev) =>
+          prev.map((tab) =>
+            tab.id === activeTab.id ? { ...tab, splitEnabled: true } : tab,
+          ),
+        );
+      }
+      void loadDirectoryIntoPane(activeTab.id, otherSlot, dirPath, { pushHistory: true });
+    },
+    [activeTab.activeSlot, activeTab.id, activeTab.splitEnabled, loadDirectoryIntoPane],
+  );
+
+  const handleCopyPathText = useCallback(
+    async (targetPath: string, mode: 'full' | 'name' | 'quoted') => {
+      const text =
+        mode === 'name'
+          ? targetPath.split('/').pop() || targetPath
+          : mode === 'quoted'
+            ? shellQuotePath(targetPath)
+            : targetPath;
+      try {
+        await navigator.clipboard.writeText(text);
+        announce(`Copiado: ${text}`);
+      } catch {
+        announce('No se pudo copiar al portapapeles');
+      }
+    },
+    [announce],
+  );
 
   // Global keyboard shortcuts (zero animation on keyboard actions!)
   useEffect(() => {
@@ -1019,7 +1143,13 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
         handleOpenNamePrompt('rename');
       } else if (e.key === 'Delete' && activePane.selectedPaths.length > 0) {
         e.preventDefault();
-        triggerTrashForSelection();
+        triggerTrashForSelection(e.shiftKey);
+      } else if (e.ctrlKey && e.key.toLowerCase() === 'a' && (activePane.mode === 'directory' || activePane.mode === 'search')) {
+        e.preventDefault();
+        handleSelectAll();
+      } else if (e.ctrlKey && e.key.toLowerCase() === 'd' && activePane.selectedPaths.length > 0) {
+        e.preventDefault();
+        void handleDuplicate();
       } else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'n' && activePane.mode === 'directory') {
         e.preventDefault();
         handleOpenNamePrompt('new-folder');
@@ -1050,11 +1180,13 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
     handleBack,
     handleCloseTab,
     handleCopyOrCut,
+    handleDuplicate,
     handleForward,
     handleNewTab,
     handleOpenNamePrompt,
     handleOpenTerminal,
     handlePaste,
+    handleSelectAll,
     handleToggleSplit,
     handleTogglePreview,
     handleUndo,
@@ -1430,13 +1562,18 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
         <Sidebar
           activeMode={activePane.mode}
           activePath={activePane.path}
-          places={places}
+          places={combinedPlaces}
+          pinnedPaths={pinnedPaths}
           drives={drives}
           busyDriveId={busyDriveId}
           cleanerScanning={cleanerScanning}
           onGoHome={handleGoHome}
           onGoCleaner={handleGoCleaner}
           onNavigate={navigateActive}
+          onUnpinPlace={(p) => {
+            unpin(p);
+            announce('Carpeta quitada de Lugares');
+          }}
           onOpenDrive={(drive) => void handleOpenOrMountDrive(drive)}
           onUnmountDrive={(drive) => void handleUnmountDrive(drive)}
           onInspectPath={(path) => setPropertiesModalPath(path)}
@@ -1625,17 +1762,55 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
       {/* Right-click context menu */}
       <ContextMenu
         menu={contextMenu}
+        availableApps={availableApps}
         hasClipboard={Boolean(clipboard && clipboard.paths.length > 0)}
         canTransferToOtherPane={activeTab.splitEnabled}
+        isEntryPinned={Boolean(contextMenu?.entry?.isDir && isPinned(contextMenu.entry.path))}
+        layoutMode={layoutMode}
+        showHidden={showHidden}
+        weightMode={activePane.weightMode}
         onClose={() => setContextMenu(null)}
         onOpen={() => {
           if (contextMenu?.entry) {
             void handleOpenEntry(contextMenu.slot, contextMenu.entry);
           }
         }}
+        onOpenWithApp={(appId) => {
+          const target = contextMenu?.entry?.path ?? contextMenu?.directoryPath;
+          if (!target) return;
+          void openWithApp(target, appId).catch((err) => {
+            announce(err instanceof Error ? err.message : 'No se pudo abrir la aplicación');
+          });
+        }}
         onOpenInNewTab={() => {
           if (contextMenu?.entry?.isDir) {
             handleNewTab(contextMenu.entry.path);
+          }
+        }}
+        onOpenInOtherPane={() => {
+          if (contextMenu?.entry?.isDir) {
+            handleOpenInOtherPane(contextMenu.entry.path);
+          }
+        }}
+        onTogglePin={() => {
+          if (contextMenu?.entry?.isDir) {
+            const added = togglePin(contextMenu.entry.path, contextMenu.entry.name);
+            announce(added ? 'Carpeta fijada en Lugares' : 'Carpeta quitada de Lugares');
+          }
+        }}
+        onPreview={() => {
+          if (contextMenu?.entry) {
+            updatePane(activeTab.id, contextMenu.slot, (prev) => ({
+              ...prev,
+              selectedPaths: [contextMenu.entry!.path],
+            }));
+            setInspectorOpen(false);
+            setPreviewOpen(true);
+            try {
+              window.localStorage.setItem('ferrum-preview-pane-open', '1');
+            } catch {
+              // Ignore storage error
+            }
           }
         }}
         onInspectProperties={() => {
@@ -1654,6 +1829,9 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
           if (target) void handleOpenTerminal(target);
         }}
         onNewFolder={() => handleOpenNamePrompt('new-folder', contextMenu?.directoryPath)}
+        onNewTextFile={() => handleOpenNamePrompt('new-file', contextMenu?.directoryPath)}
+        onNewMarkdownFile={() => handleOpenNamePrompt('new-markdown', contextMenu?.directoryPath)}
+        onNewBashScript={() => handleOpenNamePrompt('new-bash', contextMenu?.directoryPath)}
         onCut={() => {
           const pane = contextMenu ? activeTab[contextMenu.slot] : activePane;
           const targets =
@@ -1674,6 +1852,16 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
                 : [];
           handleCopyOrCut('copy', targets);
         }}
+        onDuplicate={() => {
+          const pane = contextMenu ? activeTab[contextMenu.slot] : activePane;
+          const targets =
+            pane.selectedPaths.length > 0
+              ? pane.selectedPaths
+              : contextMenu?.entry
+                ? [contextMenu.entry.path]
+                : [];
+          void handleDuplicate(targets);
+        }}
         onPaste={() => void handlePaste(contextMenu?.directoryPath)}
         onMoveToOtherPane={() => {
           const pane = contextMenu ? activeTab[contextMenu.slot] : activePane;
@@ -1690,6 +1878,56 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
             handleOpenNamePrompt('rename', contextMenu.entry.path, contextMenu.entry.name);
           }
         }}
+        onCopyPath={(mode) => {
+          const target = contextMenu?.entry?.path ?? contextMenu?.directoryPath;
+          if (target) void handleCopyPathText(target, mode);
+        }}
+        onCompress={(format) => {
+          const pane = contextMenu ? activeTab[contextMenu.slot] : activePane;
+          const targets =
+            pane.selectedPaths.length > 0
+              ? pane.selectedPaths
+              : contextMenu?.entry
+                ? [contextMenu.entry.path]
+                : [];
+          if (targets.length === 0) return;
+          void compressItems(targets, format)
+            .then((created) => {
+              announce(`Comprimido: ${created.name}`);
+              refreshActivePanes();
+            })
+            .catch((err) => {
+              announce(err instanceof Error ? err.message : 'No se pudo comprimir');
+            });
+        }}
+        onExtract={(intoSubfolder) => {
+          const target = contextMenu?.entry?.path;
+          if (!target) return;
+          void extractArchive(target, intoSubfolder)
+            .then((dest) => {
+              announce(`Extraído en ${dest.split('/').pop() ?? dest}`);
+              refreshActivePanes();
+            })
+            .catch((err) => {
+              announce(err instanceof Error ? err.message : 'No se pudo extraer el archivo');
+            });
+        }}
+        onToggleExecutable={() => {
+          const target = contextMenu?.entry;
+          if (!target) return;
+          void setFileExecutable(target.path, !target.isExecutable)
+            .then((updated) => {
+              announce(
+                updated.isExecutable
+                  ? `${updated.name} ahora es ejecutable`
+                  : `Permiso ejecutable quitado de ${updated.name}`,
+              );
+              refreshActivePanes();
+            })
+            .catch((err) => {
+              announce(err instanceof Error ? err.message : 'No se pudo cambiar permisos');
+            });
+        }}
         onTrash={() => {
           if (contextMenu?.entry) {
             const pane = activeTab[contextMenu.slot];
@@ -1697,9 +1935,29 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
               pane.selectedPaths.length > 0 ? pane.selectedPaths : [contextMenu.entry.path];
             const labels =
               paths.length === 1 ? [contextMenu.entry.name] : paths.map((p) => p.split('/').pop() ?? p);
-            requestTrash(paths, labels, contextMenu.entry.size);
+            requestTrash(paths, labels, contextMenu.entry.size, false);
           }
         }}
+        onDeletePermanent={() => {
+          if (contextMenu?.entry) {
+            const pane = activeTab[contextMenu.slot];
+            const paths =
+              pane.selectedPaths.length > 0 ? pane.selectedPaths : [contextMenu.entry.path];
+            const labels =
+              paths.length === 1 ? [contextMenu.entry.name] : paths.map((p) => p.split('/').pop() ?? p);
+            requestTrash(paths, labels, contextMenu.entry.size, true);
+          }
+        }}
+        onSelectAll={() => handleSelectAll(contextMenu?.slot)}
+        onInvertSelection={() => handleInvertSelection(contextMenu?.slot)}
+        onRefresh={() => refreshActivePanes()}
+        onToggleLayout={() => setLayoutMode((m) => (m === 'details' ? 'grid' : 'details'))}
+        onToggleHidden={() => {
+          const next = !showHidden;
+          setShowHidden(next);
+          refreshActivePanes(next);
+        }}
+        onToggleWeightMode={handleToggleWeightMode}
       />
 
       <NamePromptDialog

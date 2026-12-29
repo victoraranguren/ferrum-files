@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Check, ImagePlus, Palette, RotateCcw, Sparkles, Upload } from 'lucide-react';
 import { ModalDialog } from '@/shared/components/modal-dialog';
-import { THEME_PRESETS } from '@/core/theme/themes';
+import { THEME_PRESETS, type ThemeCategory } from '@/core/theme/themes';
 import { STOCK_WALLPAPERS, localPathToMediaUrl } from '@/core/theme/wallpapers';
 import {
   MAX_SURFACE_OPACITY,
@@ -47,6 +47,15 @@ function compressImageToDataUrl(file: File): Promise<string> {
   });
 }
 
+type FilterCategory = 'all' | ThemeCategory;
+
+const CATEGORY_TABS: ReadonlyArray<{ id: FilterCategory; label: string }> = [
+  { id: 'all', label: 'Todos' },
+  { id: 'classic', label: 'Clásicos' },
+  { id: 'shonen', label: 'Shonen' },
+  { id: 'seinen', label: 'Seinen' },
+];
+
 export function ThemeStudioModal({ open, onClose }: ThemeStudioModalProps) {
   const {
     config,
@@ -61,11 +70,29 @@ export function ThemeStudioModal({ open, onClose }: ThemeStudioModalProps) {
   } = useTheme();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [categoryFilter, setCategoryFilter] = useState<FilterCategory>('all');
+  const [pairWallpaper, setPairWallpaper] = useState(true);
   const [customPathDraft, setCustomPathDraft] = useState(
     config.customWallpaper.startsWith('data:') ? '' : config.customWallpaper,
   );
   const [error, setError] = useState<string | null>(null);
   const [busyUpload, setBusyUpload] = useState(false);
+
+  const visiblePresets = useMemo(
+    () =>
+      categoryFilter === 'all'
+        ? THEME_PRESETS
+        : THEME_PRESETS.filter((p) => p.category === categoryFilter),
+    [categoryFilter],
+  );
+
+  const visibleWallpapers = useMemo(
+    () =>
+      categoryFilter === 'all'
+        ? STOCK_WALLPAPERS
+        : STOCK_WALLPAPERS.filter((w) => w.category === categoryFilter),
+    [categoryFilter],
+  );
 
   const hasWallpaper = config.wallpaperId !== 'none';
   const customPreviewUrl = config.customWallpaper
@@ -137,6 +164,52 @@ export function ThemeStudioModal({ open, onClose }: ThemeStudioModalProps) {
       }
     >
       <div className="space-y-6">
+        {/* Category filter bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div
+            role="tablist"
+            aria-label="Categorías de temas"
+            className="inline-flex items-center gap-1 rounded-lg border p-1"
+            style={{
+              borderColor: 'var(--border-subtle)',
+              backgroundColor: 'var(--surface-card)',
+            }}
+          >
+            {CATEGORY_TABS.map((tab) => {
+              const active = categoryFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setCategoryFilter(tab.id)}
+                  className="ferrum-btn rounded-md px-3 py-1 text-xs font-medium"
+                  style={{
+                    backgroundColor: active ? 'var(--surface-selected)' : 'transparent',
+                    color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
+                  }}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <label
+            className="inline-flex cursor-pointer items-center gap-2 text-2xs"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            <input
+              type="checkbox"
+              checked={pairWallpaper}
+              onChange={(e) => setPairWallpaper(e.target.checked)}
+              className="h-3.5 w-3.5"
+            />
+            Aplicar fondo del tema
+          </label>
+        </div>
+
         {/* 1. Color themes */}
         <section className="space-y-2.5">
           <h3
@@ -147,14 +220,16 @@ export function ThemeStudioModal({ open, onClose }: ThemeStudioModalProps) {
             Tema de color
           </h3>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {THEME_PRESETS.map((preset) => {
+            {visiblePresets.map((preset) => {
               const active = config.presetId === preset.id;
               return (
                 <button
                   key={preset.id}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setPreset(preset.id)}
+                  onClick={() =>
+                    setPreset(preset.id, { applyRecommendedWallpaper: pairWallpaper })
+                  }
                   className="ferrum-btn ferrum-hoverable flex flex-col gap-2 rounded-xl border p-2.5 text-left"
                   style={{
                     borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
@@ -180,12 +255,22 @@ export function ThemeStudioModal({ open, onClose }: ThemeStudioModalProps) {
                     </div>
                   </div>
                   <div className="flex items-center justify-between gap-1">
-                    <span
-                      className="truncate text-xs font-medium"
-                      style={{ color: 'var(--text-primary)' }}
-                    >
-                      {preset.name}
-                    </span>
+                    <div className="min-w-0">
+                      <span
+                        className="block truncate text-xs font-medium"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
+                        {preset.name}
+                      </span>
+                      {preset.subtitle ? (
+                        <span
+                          className="block truncate text-2xs"
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          {preset.subtitle}
+                        </span>
+                      ) : null}
+                    </div>
                     {active ? (
                       <Check
                         className="h-3.5 w-3.5 shrink-0"
@@ -245,7 +330,7 @@ export function ThemeStudioModal({ open, onClose }: ThemeStudioModalProps) {
             </button>
 
             {/* Stock illustrated wallpapers */}
-            {STOCK_WALLPAPERS.map((wp) => {
+            {visibleWallpapers.map((wp) => {
               const active = config.wallpaperId === wp.id;
               return (
                 <button
@@ -277,12 +362,22 @@ export function ThemeStudioModal({ open, onClose }: ThemeStudioModalProps) {
                       </span>
                     ) : null}
                   </div>
-                  <span
-                    className="truncate px-1 text-2xs font-medium"
-                    style={{ color: 'var(--text-primary)' }}
-                  >
-                    {wp.name}
-                  </span>
+                  <div className="min-w-0 px-1">
+                    <span
+                      className="block truncate text-2xs font-medium"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      {wp.name}
+                    </span>
+                    {wp.series ? (
+                      <span
+                        className="block truncate text-2xs"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        {wp.series}
+                      </span>
+                    ) : null}
+                  </div>
                 </button>
               );
             })}

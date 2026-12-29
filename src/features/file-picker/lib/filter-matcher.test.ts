@@ -14,6 +14,7 @@ function makeEntry(name: string, isDir = false): FileEntry {
     extension: isDir ? null : name.split('.').pop() ?? null,
     category: 'other',
     readonly: false,
+    isExecutable: false,
   };
 }
 

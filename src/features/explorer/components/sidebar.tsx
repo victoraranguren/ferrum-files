@@ -10,6 +10,8 @@ import {
   Monitor,
   Music,
   PieChart,
+  Pin,
+  PinOff,
   Plug,
   Sparkles,
   Trash2,
@@ -25,11 +27,13 @@ interface SidebarProps {
   activePath: string;
   places: PlaceItem[];
   drives: DriveInfo[];
+  pinnedPaths?: Set<string>;
   busyDriveId?: string | null;
   cleanerScanning?: boolean;
   onGoHome: () => void;
   onGoCleaner: () => void;
   onNavigate: (path: string) => void;
+  onUnpinPlace?: (path: string) => void;
   onOpenDrive: (drive: DriveInfo) => void;
   onUnmountDrive: (drive: DriveInfo) => void;
   onInspectPath: (path: string) => void;
@@ -56,6 +60,8 @@ function PlaceIcon({ icon }: { icon: string }) {
       return <Code2 className={cls} style={{ color: '#f97316' }} aria-hidden="true" />;
     case 'trash':
       return <Trash2 className={cls} style={{ color: 'var(--text-muted)' }} aria-hidden="true" />;
+    case 'pin':
+      return <Pin className={cls} style={{ color: 'var(--accent-text)' }} aria-hidden="true" />;
     default:
       return <HardDrive className={cls} style={{ color: 'var(--text-secondary)' }} aria-hidden="true" />;
   }
@@ -72,11 +78,13 @@ export function Sidebar({
   activePath,
   places,
   drives,
+  pinnedPaths,
   busyDriveId = null,
   cleanerScanning = false,
   onGoHome,
   onGoCleaner,
   onNavigate,
+  onUnpinPlace,
   onOpenDrive,
   onUnmountDrive,
   onInspectPath,
@@ -145,6 +153,7 @@ export function Sidebar({
         <div className="space-y-0.5">
           {places.map((place) => {
             const selected = activeMode === 'directory' && activePath === place.path;
+            const userPinned = Boolean(pinnedPaths?.has(place.path) && place.id.startsWith('pin:'));
             return (
               <div key={place.id} className="group flex items-center gap-0.5">
                 <button
@@ -159,6 +168,18 @@ export function Sidebar({
                   <PlaceIcon icon={place.icon} />
                   <span className="truncate">{place.label}</span>
                 </button>
+                {userPinned && onUnpinPlace ? (
+                  <button
+                    type="button"
+                    onClick={() => onUnpinPlace(place.path)}
+                    title={`Quitar ${place.label} de Lugares`}
+                    aria-label={`Quitar ${place.label} de Lugares`}
+                    className="ferrum-hoverable inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    <PinOff className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => onInspectPath(place.path)}

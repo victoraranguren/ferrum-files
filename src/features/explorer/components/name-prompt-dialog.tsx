@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ModalDialog } from '@/shared/components/modal-dialog';
 
 export interface NamePromptRequest {
-  kind: 'new-folder' | 'new-file' | 'rename';
+  kind: 'new-folder' | 'new-file' | 'new-markdown' | 'new-bash' | 'rename';
   title: string;
   placeholder: string;
   initialValue: string;

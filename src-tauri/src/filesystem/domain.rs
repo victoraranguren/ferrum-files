@@ -14,6 +14,7 @@ pub struct FileEntry {
     pub extension: Option<String>,
     pub category: FileCategory,
     pub readonly: bool,
+    pub is_executable: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

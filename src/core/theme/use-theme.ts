@@ -220,9 +220,27 @@ export function useTheme() {
     });
   }, []);
 
-  const setPreset = useCallback((presetId: ThemePresetId) => {
-    updateConfig((prev) => ({ ...prev, presetId }));
-  }, []);
+  const setPreset = useCallback(
+    (presetId: ThemePresetId, options?: { applyRecommendedWallpaper?: boolean }) => {
+      updateConfig((prev) => {
+        const preset = getThemePreset(presetId);
+        if (options?.applyRecommendedWallpaper && preset.recommendedWallpaper) {
+          const nextOpacity =
+            prev.surfaceOpacity === DEFAULT_SURFACE_OPACITY
+              ? WALLPAPER_DEFAULT_OPACITY
+              : prev.surfaceOpacity;
+          return {
+            ...prev,
+            presetId,
+            wallpaperId: preset.recommendedWallpaper,
+            surfaceOpacity: nextOpacity,
+          };
+        }
+        return { ...prev, presetId };
+      });
+    },
+    [],
+  );
 
   const setWallpaper = useCallback((wallpaperId: WallpaperId) => {
     updateConfig((prev) => {

@@ -175,7 +175,7 @@ export const MESSAGES: Record<Locale, SiteMessages> = {
       title: "Dolphin speed and power, Windows 11 clarity, built-in disk intelligence.",
       subtitle:
         "Ferrum Files brings multi-tab navigation, Split View, parallel folder weight distribution by file type, and a safe developer PC cleaner into one 4.7 MB native Linux binary.",
-      primaryCta: "Download .deb (v0.1.0-beta.8)",
+      primaryCta: "Download .deb (v0.1.0-beta.9)",
       secondaryCta: "GitHub Releases",
       quickInstallLabel: "Universal Linux installer (.deb or .tar.xz), launches as",
       copyCommandAria: "Copy quick install command",
@@ -434,7 +434,7 @@ export const MESSAGES: Record<Locale, SiteMessages> = {
       title: "Productividad de Dolphin, claridad de Windows 11 e inteligencia de disco integrada.",
       subtitle:
         "Ferrum Files reúne pestañas, Vista Dividida, distribución visual de peso por tipo de archivo y un limpiador seguro para desarrolladores en un binario nativo de 4.7 MB.",
-      primaryCta: "Descargar .deb (v0.1.0-beta.8)",
+      primaryCta: "Descargar .deb (v0.1.0-beta.9)",
       secondaryCta: "GitHub Releases",
       quickInstallLabel: "Instalador universal Linux (.deb o .tar.xz), se ejecuta con",
       copyCommandAria: "Copiar comando de instalación rápida",

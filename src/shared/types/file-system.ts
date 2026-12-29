@@ -25,6 +25,7 @@ export const FileEntrySchema = z.object({
   extension: z.string().nullable(),
   category: FileCategorySchema,
   readonly: z.boolean(),
+  isExecutable: z.boolean(),
 });
 export type FileEntry = z.infer<typeof FileEntrySchema>;
 
@@ -200,3 +201,9 @@ export const ResolvedPathTargetSchema = z.object({
   parentExists: z.boolean(),
 });
 export type ResolvedPathTarget = z.infer<typeof ResolvedPathTargetSchema>;
+
+export const InstalledAppSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+});
+export type InstalledApp = z.infer<typeof InstalledAppSchema>;

@@ -4,12 +4,14 @@ import {
   BatchOpResultSchema,
   DirectoryListingSchema,
   FileEntrySchema,
+  InstalledAppSchema,
   PlacesSummarySchema,
   SystemClipboardFilesSchema,
   UndoResultSchema,
   type BatchOpResult,
   type DirectoryListing,
   type FileEntry,
+  type InstalledApp,
   type PlacesSummary,
   type SystemClipboardFiles,
   type UndoResult,
@@ -137,4 +139,49 @@ export async function searchDirectory(
     showHidden,
     maxResults,
   });
+}
+
+export async function listAvailableOpenApps(): Promise<InstalledApp[]> {
+  return invokeValidated('list_available_open_apps', z.array(InstalledAppSchema));
+}
+
+export async function openWithApp(path: string, appId: string): Promise<void> {
+  await invokeValidated('open_with_app', z.null().or(z.undefined()), { path, appId });
+}
+
+export async function duplicateItems(paths: string[]): Promise<BatchOpResult> {
+  return invokeValidated('duplicate_items', BatchOpResultSchema, { paths });
+}
+
+export async function createTemplatedFile(
+  parent: string,
+  name: string,
+  template: 'text' | 'markdown' | 'bash',
+): Promise<FileEntry> {
+  return invokeValidated('create_templated_file', FileEntrySchema, {
+    parent,
+    name,
+    template,
+  });
+}
+
+export async function compressItems(
+  paths: string[],
+  format: 'zip' | 'tar.gz' | '7z',
+): Promise<FileEntry> {
+  return invokeValidated('compress_items', FileEntrySchema, { paths, format });
+}
+
+export async function extractArchive(
+  path: string,
+  intoSubfolder: boolean,
+): Promise<string> {
+  return invokeValidated('extract_archive', z.string(), { path, intoSubfolder });
+}
+
+export async function setFileExecutable(
+  path: string,
+  executable: boolean,
+): Promise<FileEntry> {
+  return invokeValidated('set_file_executable', FileEntrySchema, { path, executable });
 }

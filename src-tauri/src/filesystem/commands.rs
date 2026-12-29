@@ -145,3 +145,67 @@ pub async fn search_directory(
         .await
         .map_err(|e| crate::core::error::FerrumError::InvalidOperation(e.to_string()))?
 }
+
+#[tauri::command]
+pub async fn list_available_open_apps(
+) -> FerrumResult<Vec<crate::filesystem::context_actions::InstalledApp>> {
+    tokio::task::spawn_blocking(crate::filesystem::context_actions::list_available_open_apps)
+        .await
+        .map_err(|e| crate::core::error::FerrumError::InvalidOperation(e.to_string()))
+}
+
+#[tauri::command]
+pub async fn open_with_app(path: String, app_id: String) -> FerrumResult<()> {
+    tokio::task::spawn_blocking(move || {
+        crate::filesystem::context_actions::open_with_app(&path, &app_id)
+    })
+    .await
+    .map_err(|e| crate::core::error::FerrumError::InvalidOperation(e.to_string()))?
+}
+
+#[tauri::command]
+pub async fn duplicate_items(paths: Vec<String>) -> FerrumResult<BatchOpResult> {
+    tokio::task::spawn_blocking(move || crate::filesystem::context_actions::duplicate_items(&paths))
+        .await
+        .map_err(|e| crate::core::error::FerrumError::InvalidOperation(e.to_string()))?
+}
+
+#[tauri::command]
+pub async fn create_templated_file(
+    parent: String,
+    name: String,
+    template: String,
+) -> FerrumResult<FileEntry> {
+    tokio::task::spawn_blocking(move || {
+        crate::filesystem::context_actions::create_templated_file(&parent, &name, &template)
+    })
+    .await
+    .map_err(|e| crate::core::error::FerrumError::InvalidOperation(e.to_string()))?
+}
+
+#[tauri::command]
+pub async fn compress_items(paths: Vec<String>, format: String) -> FerrumResult<FileEntry> {
+    tokio::task::spawn_blocking(move || {
+        crate::filesystem::context_actions::compress_items(&paths, &format)
+    })
+    .await
+    .map_err(|e| crate::core::error::FerrumError::InvalidOperation(e.to_string()))?
+}
+
+#[tauri::command]
+pub async fn extract_archive(path: String, into_subfolder: bool) -> FerrumResult<String> {
+    tokio::task::spawn_blocking(move || {
+        crate::filesystem::context_actions::extract_archive(&path, into_subfolder)
+    })
+    .await
+    .map_err(|e| crate::core::error::FerrumError::InvalidOperation(e.to_string()))?
+}
+
+#[tauri::command]
+pub async fn set_file_executable(path: String, executable: bool) -> FerrumResult<FileEntry> {
+    tokio::task::spawn_blocking(move || {
+        crate::filesystem::context_actions::set_file_executable(&path, executable)
+    })
+    .await
+    .map_err(|e| crate::core::error::FerrumError::InvalidOperation(e.to_string()))?
+}
