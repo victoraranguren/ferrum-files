@@ -15,6 +15,11 @@ import {
   type UndoResult,
 } from '@/shared/types/file-system';
 
+import {
+  FilePreviewSchema,
+  type FilePreview,
+} from '@/features/explorer/types/preview';
+
 export async function syncSystemClipboard(
   paths: string[],
   operation: 'copy' | 'cut',
@@ -108,6 +113,16 @@ export async function openItem(path: string): Promise<void> {
 
 export async function openInTerminal(path: string): Promise<void> {
   await invokeValidated('open_in_terminal', z.null().or(z.undefined()), { path });
+}
+
+export async function getFilePreview(
+  path: string,
+  showHidden: boolean,
+): Promise<FilePreview> {
+  return invokeValidated('get_file_preview', FilePreviewSchema, {
+    path,
+    showHidden,
+  });
 }
 
 export async function searchDirectory(

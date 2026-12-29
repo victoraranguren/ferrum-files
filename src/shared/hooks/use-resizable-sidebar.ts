@@ -1,9 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type React from 'react';
 
+export type ResizeEdge = 'right' | 'left';
+
 export function clampSidebarWidth(width: number, minWidth: number, maxWidth: number): number {
   if (!Number.isFinite(width)) return minWidth;
   return Math.round(Math.min(maxWidth, Math.max(minWidth, width)));
+}
+
+export function computeResizedWidth(
+  startWidth: number,
+  deltaX: number,
+  edge: ResizeEdge,
+  minWidth: number,
+  maxWidth: number,
+): number {
+  const signedDelta = edge === 'left' ? -deltaX : deltaX;
+  return clampSidebarWidth(startWidth + signedDelta, minWidth, maxWidth);
 }
 
 function readStoredWidth(
@@ -38,6 +51,8 @@ export interface UseResizableSidebarOptions {
   defaultWidth: number;
   minWidth: number;
   maxWidth: number;
+  edge?: ResizeEdge;
+  ariaLabel?: string;
 }
 
 export interface ResizableSidebarResult {
@@ -64,6 +79,8 @@ export function useResizableSidebar({
   defaultWidth,
   minWidth,
   maxWidth,
+  edge = 'right',
+  ariaLabel = 'Ajustar ancho del panel lateral',
 }: UseResizableSidebarOptions): ResizableSidebarResult {
   const [width, setWidth] = useState<number>(() =>
     readStoredWidth(storageKey, defaultWidth, minWidth, maxWidth),
@@ -105,8 +122,10 @@ export function useResizableSidebar({
       document.body.style.cursor = 'col-resize';
 
       const onPointerMove = (moveEvent: PointerEvent) => {
-        const next = clampSidebarWidth(
-          startWidth + (moveEvent.clientX - startX),
+        const next = computeResizedWidth(
+          startWidth,
+          moveEvent.clientX - startX,
+          edge,
           minWidth,
           maxWidth,
         );
@@ -138,20 +157,22 @@ export function useResizableSidebar({
       window.addEventListener('pointerup', finishDrag);
       window.addEventListener('pointercancel', finishDrag);
     },
-    [maxWidth, minWidth, storageKey],
+    [edge, maxWidth, minWidth, storageKey],
   );
 
   const onKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLElement>) => {
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        const next = clampSidebarWidth(widthRef.current - 16, minWidth, maxWidth);
+        const delta = edge === 'left' ? 16 : -16;
+        const next = clampSidebarWidth(widthRef.current + delta, minWidth, maxWidth);
         widthRef.current = next;
         setWidth(next);
         persistWidth(storageKey, next);
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        const next = clampSidebarWidth(widthRef.current + 16, minWidth, maxWidth);
+        const delta = edge === 'left' ? -16 : 16;
+        const next = clampSidebarWidth(widthRef.current + delta, minWidth, maxWidth);
         widthRef.current = next;
         setWidth(next);
         persistWidth(storageKey, next);
@@ -160,7 +181,7 @@ export function useResizableSidebar({
         resetWidth();
       }
     },
-    [maxWidth, minWidth, resetWidth, storageKey],
+    [edge, maxWidth, minWidth, resetWidth, storageKey],
   );
 
   return {
@@ -170,7 +191,7 @@ export function useResizableSidebar({
     handleProps: {
       role: 'separator',
       'aria-orientation': 'vertical',
-      'aria-label': 'Ajustar ancho del panel lateral',
+      'aria-label': ariaLabel,
       'aria-valuemin': minWidth,
       'aria-valuemax': maxWidth,
       'aria-valuenow': width,

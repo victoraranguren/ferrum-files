@@ -3,6 +3,7 @@ use crate::core::state::AppState;
 use crate::filesystem::domain::{
     BatchOpResult, DirectoryListing, FileEntry, PlacesSummary, ResolvedPathTarget, UndoResult,
 };
+use crate::filesystem::preview::FilePreview;
 use crate::filesystem::service;
 use tauri::State;
 
@@ -121,6 +122,15 @@ pub async fn open_item(path: String) -> FerrumResult<()> {
 #[tauri::command]
 pub async fn open_in_terminal(path: String) -> FerrumResult<()> {
     service::open_in_terminal(&path)
+}
+
+#[tauri::command]
+pub async fn get_file_preview(path: String, show_hidden: bool) -> FerrumResult<FilePreview> {
+    tokio::task::spawn_blocking(move || {
+        crate::filesystem::preview::get_file_preview(&path, show_hidden)
+    })
+    .await
+    .map_err(|e| crate::core::error::FerrumError::InvalidOperation(e.to_string()))?
 }
 
 #[tauri::command]

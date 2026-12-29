@@ -51,6 +51,7 @@ import {
   type NamePromptRequest,
 } from '@/features/explorer/components/name-prompt-dialog';
 import { StatusBar } from '@/features/explorer/components/status-bar';
+import { PreviewPane } from '@/features/explorer/components/preview-pane';
 import { FolderProperties, computeDirectorySizes } from '@/features/folder-properties';
 import {
   PcCleaner,
@@ -148,6 +149,13 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
 
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [inspectorTarget, setInspectorTarget] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('ferrum-preview-pane-open') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [propertiesModalPath, setPropertiesModalPath] = useState<string | null>(null);
   const [refreshToken, setRefreshToken] = useState(0);
 
@@ -867,6 +875,21 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
     [activePane.path, homePath, announce],
   );
 
+  const handleTogglePreview = useCallback(() => {
+    setPreviewOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        setInspectorOpen(false);
+      }
+      try {
+        window.localStorage.setItem('ferrum-preview-pane-open', next ? '1' : '0');
+      } catch {
+        // Ignore storage error
+      }
+      return next;
+    });
+  }, []);
+
   const openPropertiesModalForSelection = useCallback(() => {
     const target =
       activePane.selectedPaths.length === 1
@@ -965,6 +988,11 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
         openPropertiesModalForSelection();
         return;
       }
+      if (e.altKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        handleTogglePreview();
+        return;
+      }
       if (e.altKey && e.key === 'ArrowLeft') {
         e.preventDefault();
         handleBack();
@@ -1025,6 +1053,7 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
     handleOpenTerminal,
     handlePaste,
     handleToggleSplit,
+    handleTogglePreview,
     handleUndo,
     handleUp,
     openPropertiesModalForSelection,
@@ -1117,10 +1146,14 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
       case 'view.toggle_weight_mode':
         handleToggleWeightMode();
         break;
+      case 'view.toggle_preview':
+        handleTogglePreview();
+        break;
       case 'view.toggle_inspector':
         setInspectorOpen((prev) => {
           const next = !prev;
           if (next) {
+            setPreviewOpen(false);
             const target =
               activePane.selectedPaths[0] ??
               (activePane.mode === 'directory' ? activePane.path : homePath);
@@ -1241,6 +1274,14 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
     );
   }, [activePane]);
 
+  const selectedEntries = useMemo(() => {
+    const source = activePane.listing?.entries ?? activePane.searchResults;
+    const map = new Map(source.map((e) => [e.path, e]));
+    return activePane.selectedPaths
+      .map((p) => map.get(p))
+      .filter((entry): entry is FileEntry => Boolean(entry));
+  }, [activePane.listing, activePane.searchResults, activePane.selectedPaths]);
+
   const activeDriveFreeBytes = useMemo(() => {
     const mountedDrives = drives.filter((d) => d.isMounted && d.mountPoint);
     if (!activePane.path || mountedDrives.length === 0) {
@@ -1296,6 +1337,7 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
         hasClipboard={Boolean(clipboard && clipboard.paths.length > 0)}
         canUndo={canUndo}
         splitEnabled={activeTab.splitEnabled}
+        previewOpen={previewOpen}
         inspectorOpen={inspectorOpen}
         weightMode={activePane.weightMode}
         showHidden={showHidden}
@@ -1312,10 +1354,12 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
         onTrash={triggerTrashForSelection}
         onUndo={() => void handleUndo()}
         onOpenPropertiesModal={openPropertiesModalForSelection}
+        onTogglePreview={handleTogglePreview}
         onToggleInspector={() => {
           setInspectorOpen((prev) => {
             const next = !prev;
             if (next) {
+              setPreviewOpen(false);
               const target =
                 activePane.selectedPaths[0] ??
                 (activePane.mode === 'directory' ? activePane.path : homePath);
@@ -1501,6 +1545,27 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
               ) : null}
             </div>
           )}
+
+          {previewOpen && activePane.mode !== 'cleaner' ? (
+            <PreviewPane
+              selectedPaths={activePane.selectedPaths}
+              selectedEntries={selectedEntries}
+              showHidden={showHidden}
+              onClose={() => {
+                setPreviewOpen(false);
+                try {
+                  window.localStorage.setItem('ferrum-preview-pane-open', '0');
+                } catch {
+                  // Ignore storage error
+                }
+              }}
+              onOpenFile={(path) => void openItem(path)}
+              onNavigateFolder={navigateActive}
+              onInspectProperties={(path) => setPropertiesModalPath(path)}
+              onCopyPaths={(paths) => handleCopyOrCut('copy', paths)}
+              onTrashPaths={triggerTrashForSelection}
+            />
+          ) : null}
 
           {inspectorOpen ? (
             <FolderProperties

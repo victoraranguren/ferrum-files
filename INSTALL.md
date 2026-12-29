@@ -33,15 +33,15 @@ Desde [GitHub Releases](https://github.com/victoraranguren/ferrum-files/releases
 **Debian, Ubuntu, Linux Mint, Pop!_OS (`.deb`):**
 
 ```bash
-curl -fLO "https://github.com/victoraranguren/ferrum-files/releases/download/v0.1.0-beta.5/ferrum-files_0.1.0-beta.5_amd64.deb"
-sudo apt install "./ferrum-files_0.1.0-beta.5_amd64.deb"
+curl -fLO "https://github.com/victoraranguren/ferrum-files/releases/download/v0.1.0-beta.6/ferrum-files_0.1.0-beta.6_amd64.deb"
+sudo apt install "./ferrum-files_0.1.0-beta.6_amd64.deb"
 ```
 
 **Fedora, Arch y otras distros Linux (`.tar.xz`):**
 
 ```bash
-curl -fLO "https://github.com/victoraranguren/ferrum-files/releases/download/v0.1.0-beta.5/ferrum-files_0.1.0-beta.5_linux_x86_64.tar.xz"
-tar -xJf "ferrum-files_0.1.0-beta.5_linux_x86_64.tar.xz"
+curl -fLO "https://github.com/victoraranguren/ferrum-files/releases/download/v0.1.0-beta.6/ferrum-files_0.1.0-beta.6_linux_x86_64.tar.xz"
+tar -xJf "ferrum-files_0.1.0-beta.6_linux_x86_64.tar.xz"
 cp -r ferrum-files/bin/* ~/.local/bin/
 cp -r ferrum-files/share/* ~/.local/share/
 ```

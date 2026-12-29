@@ -46,10 +46,10 @@ Para instalar sin `sudo` usando el `.tar.xz` portable en `~/.local/bin/ferrum`:
 curl -fsSL https://raw.githubusercontent.com/victoraranguren/ferrum-files/main/install.sh | bash -s -- --user
 ```
 
-### Descarga directa (Beta `v0.1.0-beta.5`)
+### Descarga directa (Beta `v0.1.0-beta.6`)
 
-- **Debian / Ubuntu:** [`ferrum-files_0.1.0-beta.5_amd64.deb`](https://github.com/victoraranguren/ferrum-files/releases/download/v0.1.0-beta.5/ferrum-files_0.1.0-beta.5_amd64.deb)
-- **Linux genérico (Fedora, Arch, etc.):** [`ferrum-files_0.1.0-beta.5_linux_x86_64.tar.xz`](https://github.com/victoraranguren/ferrum-files/releases/download/v0.1.0-beta.5/ferrum-files_0.1.0-beta.5_linux_x86_64.tar.xz)
+- **Debian / Ubuntu:** [`ferrum-files_0.1.0-beta.6_amd64.deb`](https://github.com/victoraranguren/ferrum-files/releases/download/v0.1.0-beta.6/ferrum-files_0.1.0-beta.6_amd64.deb)
+- **Linux genérico (Fedora, Arch, etc.):** [`ferrum-files_0.1.0-beta.6_linux_x86_64.tar.xz`](https://github.com/victoraranguren/ferrum-files/releases/download/v0.1.0-beta.6/ferrum-files_0.1.0-beta.6_linux_x86_64.tar.xz)
 
 ### Integración con navegadores (Portal `FileChooser` y "Mostrar en carpeta")
 
@@ -81,6 +81,7 @@ La carpeta [`web/`](./web) contiene la landing bilingüe (EN/ES) en **Next.js 15
 
 | Atajo | Acción |
 | --- | --- |
+| `Alt + P` | Mostrar u ocultar panel de vista previa |
 | `Alt + Enter` | Abrir Propiedades y distribución de peso |
 | `F3` | Activar o desactivar Vista Dividida |
 | `F4` | Abrir terminal en la carpeta actual |

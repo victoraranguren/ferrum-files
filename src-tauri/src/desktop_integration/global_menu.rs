@@ -238,6 +238,12 @@ fn build_menu_tree() -> MenuTree {
     tree.add_item(view, "Actualizar", "view.refresh", &["F5"]);
     tree.add_item(view, "Vista dividida", "view.toggle_split", &["F3"]);
     tree.add_item(view, "Modo Peso", "view.toggle_weight_mode", &[]);
+    tree.add_item(
+        view,
+        "Panel de vista previa",
+        "view.toggle_preview",
+        &["Alt", "p"],
+    );
     tree.add_item(view, "Panel inspector", "view.toggle_inspector", &[]);
     tree.add_item(
         view,

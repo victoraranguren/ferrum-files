@@ -73,6 +73,9 @@ pub fn run_with_cli(cli_mode: CliMode) {
 
     tauri::Builder::default()
         .manage(AppState::new(startup_context, picker_response_path))
+        .register_uri_scheme_protocol("ferrum-media", |_ctx, request| {
+            filesystem::preview::handle_media_protocol(request)
+        })
         .setup(move |app| {
             if is_picker {
                 if let Some(window) = app.get_webview_window("main") {
@@ -176,6 +179,7 @@ pub fn run_with_cli(cli_mode: CliMode) {
             filesystem::commands::undo_last_action,
             filesystem::commands::open_item,
             filesystem::commands::open_in_terminal,
+            filesystem::commands::get_file_preview,
             filesystem::commands::search_directory,
             folder_analyzer::commands::analyze_folder,
             folder_analyzer::commands::list_folder_category_files,

@@ -9,6 +9,7 @@ import {
   EyeOff,
   FilePlus2,
   FolderPlus,
+  Info,
   LayoutGrid,
   List,
   PanelRight,
@@ -33,6 +34,7 @@ interface CommandBarProps {
   hasClipboard: boolean;
   canUndo: boolean;
   splitEnabled: boolean;
+  previewOpen: boolean;
   inspectorOpen: boolean;
   weightMode: boolean;
   showHidden: boolean;
@@ -49,6 +51,7 @@ interface CommandBarProps {
   onTrash: () => void;
   onUndo: () => void;
   onOpenPropertiesModal: () => void;
+  onTogglePreview: () => void;
   onToggleInspector: () => void;
   onToggleWeightMode: () => void;
   onToggleSplit: () => void;
@@ -65,6 +68,7 @@ export function CommandBar({
   hasClipboard,
   canUndo,
   splitEnabled,
+  previewOpen,
   inspectorOpen,
   weightMode,
   showHidden,
@@ -81,6 +85,7 @@ export function CommandBar({
   onTrash,
   onUndo,
   onOpenPropertiesModal,
+  onTogglePreview,
   onToggleInspector,
   onToggleWeightMode,
   onToggleSplit,
@@ -345,6 +350,19 @@ export function CommandBar({
 
         <button
           type="button"
+          aria-pressed={previewOpen}
+          onClick={onTogglePreview}
+          title="Panel de vista previa (Alt+P)"
+          aria-label="Alternar panel de vista previa"
+          className="ferrum-btn ferrum-hoverable inline-flex items-center gap-1.5 rounded-lg border border-transparent px-2 py-1.5 text-xs font-medium"
+          style={{ color: previewOpen ? 'var(--accent-text)' : 'var(--text-secondary)' }}
+        >
+          <PanelRight className="h-4 w-4" aria-hidden="true" />
+          <span className="hidden xl:inline">Vista previa</span>
+        </button>
+
+        <button
+          type="button"
           aria-pressed={inspectorOpen}
           onClick={onToggleInspector}
           title="Panel lateral de inspector y peso"
@@ -352,7 +370,7 @@ export function CommandBar({
           className="ferrum-btn ferrum-hoverable inline-flex items-center justify-center rounded-lg border border-transparent px-2 py-1.5"
           style={{ color: inspectorOpen ? 'var(--accent-text)' : 'var(--text-secondary)' }}
         >
-          <PanelRight className="h-4 w-4" aria-hidden="true" />
+          <Info className="h-4 w-4" aria-hidden="true" />
         </button>
 
         <button
