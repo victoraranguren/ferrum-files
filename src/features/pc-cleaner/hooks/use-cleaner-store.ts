@@ -108,6 +108,15 @@ export function setActiveTab(activeTab: CleanerTab): void {
   setState((prev) => ({ ...prev, activeTab }));
 }
 
+export function openCleanerForFolder(folderPath: string): void {
+  const nextTab: CleanerTab = state.activeTab === 'caches' ? 'dev-bloat' : state.activeTab;
+  setState((prev) => ({
+    ...prev,
+    scanRoot: folderPath || prev.scanRoot,
+    activeTab: nextTab,
+  }));
+}
+
 export function setScanRoot(scanRoot: string): void {
   if (state.scanRoot === scanRoot) return;
   setState((prev) => ({ ...prev, scanRoot }));

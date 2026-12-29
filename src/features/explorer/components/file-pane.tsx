@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -15,8 +15,42 @@ import type {
   SortDirection,
   SortField,
 } from '@/features/explorer/types/explorer';
+import { buildImageThumbnailUrl } from '@/features/explorer/lib/media-url';
 import { FileIcon } from '@/shared/components/file-icon';
 import { CATEGORY_META, formatBytes, formatDateShort, parentDirectoryOf } from '@/shared/lib/format';
+
+function GridThumbnail({ entry }: { entry: FileEntry }) {
+  const thumbUrl = buildImageThumbnailUrl(entry);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+
+  if (thumbUrl && failedUrl !== thumbUrl) {
+    return (
+      <div
+        className="flex h-20 w-full items-center justify-center overflow-hidden rounded-lg border p-1"
+        style={{
+          borderColor: 'var(--border-subtle)',
+          backgroundColor: 'var(--surface-card)',
+        }}
+      >
+        <img
+          src={thumbUrl}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          onError={() => setFailedUrl(thumbUrl)}
+          className="h-full w-full object-contain"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-20 w-full items-center justify-center rounded-lg">
+      <FileIcon isDir={entry.isDir} category={entry.category} className="h-10 w-10" />
+    </div>
+  );
+}
 
 interface FilePaneProps {
   slot: PaneSlot;
@@ -291,7 +325,7 @@ export function FilePane({
                     opacity: isCut ? 0.5 : 1,
                   }}
                 >
-                  <FileIcon isDir={entry.isDir} category={entry.category} className="h-9 w-9" />
+                  <GridThumbnail entry={entry} />
                   <span
                     className="line-clamp-2 w-full break-words text-xs font-medium"
                     style={{ color: 'var(--text-primary)' }}

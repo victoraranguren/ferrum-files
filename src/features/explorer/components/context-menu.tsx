@@ -8,6 +8,7 @@ import {
   Pencil,
   PieChart,
   Scissors,
+  Sparkles,
   Terminal,
   Trash2,
 } from 'lucide-react';
@@ -21,6 +22,7 @@ interface ContextMenuProps {
   onOpen: () => void;
   onOpenInNewTab: () => void;
   onInspectProperties: () => void;
+  onOpenCleaner: () => void;
   onOpenTerminal: () => void;
   onNewFolder: () => void;
   onCut: () => void;
@@ -39,6 +41,7 @@ export function ContextMenu({
   onOpen,
   onOpenInNewTab,
   onInspectProperties,
+  onOpenCleaner,
   onOpenTerminal,
   onNewFolder,
   onCut,
@@ -73,7 +76,7 @@ export function ContextMenu({
   if (!menu) return null;
 
   const menuWidth = 244;
-  const menuHeight = menu.entry ? 320 : 180;
+  const menuHeight = menu.entry ? 356 : 216;
   const left = Math.min(menu.x, Math.max(8, window.innerWidth - menuWidth - 12));
   const top = Math.min(menu.y, Math.max(8, window.innerHeight - menuHeight - 12));
 
@@ -137,6 +140,20 @@ export function ContextMenu({
           >
             <PieChart className="h-3.5 w-3.5" aria-hidden="true" />
             Propiedades y peso por tipo
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              onOpenCleaner();
+              onClose();
+            }}
+            className={itemClass}
+            style={{ color: 'var(--warning)' }}
+          >
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            Limpiador PC en esta carpeta
           </button>
 
           <button
@@ -263,6 +280,19 @@ export function ContextMenu({
           >
             <PieChart className="h-3.5 w-3.5" aria-hidden="true" />
             Propiedades de esta carpeta
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              onOpenCleaner();
+              onClose();
+            }}
+            className={itemClass}
+            style={{ color: 'var(--warning)' }}
+          >
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            Limpiador PC en esta carpeta
           </button>
           <button
             type="button"

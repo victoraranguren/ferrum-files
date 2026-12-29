@@ -12,6 +12,7 @@ vi.mock('@/features/pc-cleaner/services/cleaner-ipc', () => ({
 
 import {
   isAnyCleanerScanRunning,
+  openCleanerForFolder,
   resetCleanerStoreForTests,
   runDevScan,
   setScanRoot,
@@ -68,5 +69,19 @@ describe('use-cleaner-store persistence across unmounts', () => {
     // Calling scanDevBloat only once proves no duplicate request was triggered
     expect(mockScanDevBloat).toHaveBeenCalledTimes(1);
     expect(mockScanDevBloat).toHaveBeenCalledWith('/home/user/Dev');
+  });
+
+  it('targets a specific folder and switches away from system caches', async () => {
+    mockScanDevBloat.mockResolvedValue({
+      rootPath: '/home/user/Projects',
+      totalReclaimableBytes: 0,
+      scanDurationMs: 5,
+      items: [],
+    });
+
+    openCleanerForFolder('/home/user/Projects');
+    await runDevScan('/home/user');
+
+    expect(mockScanDevBloat).toHaveBeenCalledWith('/home/user/Projects');
   });
 });

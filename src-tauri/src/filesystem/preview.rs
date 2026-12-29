@@ -1,7 +1,7 @@
 use crate::core::error::{FerrumError, FerrumResult};
 use crate::filesystem::service::entry_from_path;
 use crate::shared::file_category::FileCategory;
-use crate::shared::path_utils::{expand_and_resolve, is_virtual_linux_mount};
+use crate::shared::path_utils::{expand_and_resolve, is_virtual_linux_mount, modified_ms};
 use serde::Serialize;
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
@@ -13,6 +13,7 @@ const MAX_TEXT_PREVIEW_BYTES: usize = 65_536;
 const MAX_EXTENSIONLESS_TEXT_SIZE: u64 = 512 * 1024;
 const MAX_INLINE_AUDIO_BYTES: u64 = 30 * 1024 * 1024;
 const MAX_INLINE_VIDEO_BYTES: u64 = 25 * 1024 * 1024;
+const MAX_DIRECT_THUMB_BYTES: u64 = 256 * 1024;
 const MAX_FULL_MEDIA_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_RANGE_CHUNK_BYTES: u64 = 8 * 1024 * 1024;
 const FOLDER_SAMPLE_LIMIT: usize = 10;
@@ -266,6 +267,64 @@ fn thumbnail_cache_key(path: &Path, modified_ms: i64, size: u64) -> String {
     hasher.update(&modified_ms.to_le_bytes());
     hasher.update(&size.to_le_bytes());
     hasher.finalize().to_hex()[..24].to_string()
+}
+
+fn is_raster_thumbnail_extension(ext: &str) -> bool {
+    matches!(
+        ext,
+        "png" | "jpg" | "jpeg" | "webp" | "gif" | "bmp" | "avif"
+    )
+}
+
+fn wants_thumbnail(query: Option<&str>) -> bool {
+    query
+        .map(|q| q.split('&').any(|part| part == "thumb=1"))
+        .unwrap_or(false)
+}
+
+fn render_image_thumbnail(path: &Path, cache_key: &str) -> Option<PathBuf> {
+    let cache_dir = preview_cache_dir()?;
+    let target_png = cache_dir.join(format!("img-{cache_key}.png"));
+    if target_png.is_file() {
+        return Some(target_png);
+    }
+    let target_jpg = cache_dir.join(format!("img-{cache_key}.jpg"));
+    if target_jpg.is_file() {
+        return Some(target_jpg);
+    }
+
+    if let Ok(status) = Command::new("gdk-pixbuf-thumbnailer")
+        .args(["-s", "256"])
+        .arg(path)
+        .arg(&target_png)
+        .status()
+    {
+        if status.success() && target_png.is_file() {
+            if let Ok(meta) = fs::metadata(&target_png) {
+                if meta.len() > 0 {
+                    return Some(target_png);
+                }
+            }
+        }
+    }
+
+    if let Ok(status) = Command::new("ffmpeg")
+        .args(["-nostdin", "-loglevel", "error", "-i"])
+        .arg(path)
+        .args(["-frames:v", "1", "-vf", "scale='min(256,iw)':-2", "-y"])
+        .arg(&target_jpg)
+        .status()
+    {
+        if status.success() && target_jpg.is_file() {
+            if let Ok(meta) = fs::metadata(&target_jpg) {
+                if meta.len() > 0 {
+                    return Some(target_jpg);
+                }
+            }
+        }
+    }
+
+    None
 }
 
 fn render_pdf_thumbnail(path: &Path, cache_key: &str) -> Option<PathBuf> {
@@ -635,6 +694,34 @@ pub fn handle_media_protocol(request: Request<Vec<u8>>) -> Response<Vec<u8>> {
         .extension()
         .and_then(|e| e.to_str())
         .map(|s| s.to_ascii_lowercase());
+
+    if wants_thumbnail(request.uri().query())
+        && file_len > MAX_DIRECT_THUMB_BYTES
+        && ext
+            .as_deref()
+            .map(is_raster_thumbnail_extension)
+            .unwrap_or(false)
+    {
+        let cache_key = thumbnail_cache_key(&path, modified_ms(&meta), file_len);
+        if let Some(thumb_path) = render_image_thumbnail(&path, &cache_key) {
+            if let Ok(bytes) = fs::read(&thumb_path) {
+                let thumb_mime = if thumb_path.extension().and_then(|e| e.to_str()) == Some("jpg") {
+                    "image/jpeg"
+                } else {
+                    "image/png"
+                };
+                return Response::builder()
+                    .status(StatusCode::OK)
+                    .header(header::CONTENT_TYPE, thumb_mime)
+                    .header(header::CONTENT_LENGTH, bytes.len().to_string())
+                    .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+                    .header(header::CACHE_CONTROL, "public, max-age=3600")
+                    .body(bytes)
+                    .unwrap_or_else(|_| Response::new(Vec::new()));
+            }
+        }
+    }
+
     let mime = mime_from_extension(ext.as_deref());
 
     if let Some(range_header) = request
@@ -757,5 +844,14 @@ mod tests {
         assert_eq!(parse_byte_range("bytes=500-", 1000), Some((500, 999)));
         assert_eq!(parse_byte_range("bytes=-100", 1000), Some((900, 999)));
         assert_eq!(parse_byte_range("bytes=1000-1200", 1000), None);
+    }
+
+    #[test]
+    fn detects_thumb_query_param() {
+        assert!(wants_thumbnail(Some("thumb=1")));
+        assert!(wants_thumbnail(Some("foo=bar&thumb=1")));
+        assert!(!wants_thumbnail(Some("thumb=0")));
+        assert!(!wants_thumbnail(Some("thumbnail=1")));
+        assert!(!wants_thumbnail(None));
     }
 }

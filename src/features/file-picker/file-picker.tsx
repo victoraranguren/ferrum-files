@@ -32,6 +32,7 @@ import {
 } from '@/features/file-picker/services/picker-ipc';
 import { matchesPickerFilter } from '@/features/file-picker/lib/filter-matcher';
 import { FileIcon } from '@/shared/components/file-icon';
+import { WallpaperBackdrop } from '@/shared/components/wallpaper-backdrop';
 import { useResizableSidebar } from '@/shared/hooks/use-resizable-sidebar';
 import { formatBytes, formatDateShort } from '@/shared/lib/format';
 import { useTheme } from '@/core/theme/use-theme';
@@ -459,10 +460,12 @@ export function FilePicker({ request }: FilePickerProps) {
         : 'Seleccionar archivo';
 
   return (
-    <div
-      className="flex h-screen w-screen flex-col overflow-hidden"
-      style={{ backgroundColor: 'var(--surface-canvas)', color: 'var(--text-primary)' }}
-    >
+    <div className="relative h-screen w-screen overflow-hidden">
+      <WallpaperBackdrop />
+      <div
+        className="relative z-10 flex h-screen w-screen flex-col overflow-hidden"
+        style={{ backgroundColor: 'var(--surface-canvas)', color: 'var(--text-primary)' }}
+      >
       {/* Header */}
       <header
         className="flex shrink-0 flex-col gap-2 border-b px-4 py-3"
@@ -1029,6 +1032,7 @@ export function FilePicker({ request }: FilePickerProps) {
           </div>
         </div>
       </footer>
+      </div>
     </div>
   );
 }

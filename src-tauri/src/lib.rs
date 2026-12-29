@@ -73,8 +73,10 @@ pub fn run_with_cli(cli_mode: CliMode) {
 
     tauri::Builder::default()
         .manage(AppState::new(startup_context, picker_response_path))
-        .register_uri_scheme_protocol("ferrum-media", |_ctx, request| {
-            filesystem::preview::handle_media_protocol(request)
+        .register_asynchronous_uri_scheme_protocol("ferrum-media", |_ctx, request, responder| {
+            tauri::async_runtime::spawn_blocking(move || {
+                responder.respond(filesystem::preview::handle_media_protocol(request));
+            });
         })
         .setup(move |app| {
             if is_picker {

@@ -264,6 +264,7 @@ fn build_menu_tree() -> MenuTree {
         "view.toggle_theme",
         &[],
     );
+    tree.add_item(view, "Temas y fondos...", "view.open_theme_studio", &[]);
     tree.add_item(view, "Acercar", "view.zoom_in", &["Control", "plus"]);
     tree.add_item(view, "Alejar", "view.zoom_out", &["Control", "minus"]);
     tree.add_item(

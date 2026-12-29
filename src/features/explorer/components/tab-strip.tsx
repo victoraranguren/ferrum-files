@@ -1,4 +1,4 @@
-import { Folder, Home, Moon, Plus, Sparkles, Sun, X } from 'lucide-react';
+import { Folder, Home, Moon, Palette, Plus, Sparkles, Sun, X } from 'lucide-react';
 import type { ExplorerTab } from '@/features/explorer/types/explorer';
 import type { ThemeMode } from '@/core/theme/use-theme';
 import { AppearancePopover } from '@/features/explorer/components/appearance-popover';
@@ -10,10 +10,12 @@ interface TabStripProps {
   zoom: number;
   fontSize: number;
   isDefaultAppearance: boolean;
+  hasCustomStyle: boolean;
   onSelectTab: (tabId: string) => void;
   onCloseTab: (tabId: string) => void;
   onNewTab: () => void;
   onToggleTheme: () => void;
+  onOpenThemeStudio: () => void;
   onChangeZoom: (zoom: number) => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
@@ -32,10 +34,12 @@ export function TabStrip({
   zoom,
   fontSize,
   isDefaultAppearance,
+  hasCustomStyle,
   onSelectTab,
   onCloseTab,
   onNewTab,
   onToggleTheme,
+  onOpenThemeStudio,
   onChangeZoom,
   onZoomIn,
   onZoomOut,
@@ -151,6 +155,20 @@ export function TabStrip({
           onResetFontSize={onResetFontSize}
           onResetAll={onResetAppearance}
         />
+
+        <button
+          type="button"
+          onClick={onOpenThemeStudio}
+          title="Temas, fondos y transparencia"
+          aria-label="Personalizar temas, fondos y transparencia"
+          className="ferrum-btn ferrum-hoverable inline-flex h-7 w-7 items-center justify-center rounded-lg border"
+          style={{
+            borderColor: hasCustomStyle ? 'var(--border-strong)' : 'transparent',
+            color: hasCustomStyle ? 'var(--accent-text)' : 'var(--text-secondary)',
+          }}
+        >
+          <Palette className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
 
         <button
           type="button"

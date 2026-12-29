@@ -116,6 +116,29 @@
   color-scheme: dark;
 }
 
+:root[data-wallpaper="true"],
+:root[data-wallpaper="true"] body,
+:root[data-wallpaper="true"] #root {
+  background-color: transparent;
+}
+
+.ferrum-wallpaper-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ferrum-wallpaper-image {
+  position: absolute;
+  inset: -28px;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  transition: opacity 220ms var(--ease-out);
+}
+
 * {
   box-sizing: border-box;
 }

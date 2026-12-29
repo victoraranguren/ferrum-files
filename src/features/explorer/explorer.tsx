@@ -52,8 +52,11 @@ import {
 } from '@/features/explorer/components/name-prompt-dialog';
 import { StatusBar } from '@/features/explorer/components/status-bar';
 import { PreviewPane } from '@/features/explorer/components/preview-pane';
+import { ThemeStudioModal } from '@/features/explorer/components/theme-studio-modal';
+import { WallpaperBackdrop } from '@/shared/components/wallpaper-backdrop';
 import { FolderProperties, computeDirectorySizes } from '@/features/folder-properties';
 import {
+  openCleanerForFolder,
   PcCleaner,
   setCleanerActiveTab,
   useCleanerRunning,
@@ -106,7 +109,8 @@ interface ExplorerProps {
 }
 
 export function Explorer({ initialContext }: ExplorerProps = {}) {
-  const { theme, toggleTheme } = useTheme();
+  const { theme, isDefaultStyle, toggleTheme } = useTheme();
+  const [themeStudioOpen, setThemeStudioOpen] = useState(false);
   const cleanerScanning = useCleanerRunning();
   const {
     zoom,
@@ -1175,6 +1179,9 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
       case 'view.toggle_theme':
         toggleTheme();
         break;
+      case 'view.open_theme_studio':
+        setThemeStudioOpen(true);
+        break;
       case 'view.zoom_in': {
         const next = clampZoom(zoom + ZOOM_KEY_STEP);
         setZoom(next);
@@ -1308,7 +1315,9 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
   };
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden">
+    <div className="relative h-screen w-screen overflow-hidden">
+      <WallpaperBackdrop />
+      <div className="relative z-10 flex h-screen w-screen flex-col overflow-hidden">
       <TabStrip
         tabs={tabs}
         activeTabId={activeTab.id}
@@ -1316,10 +1325,12 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
         zoom={zoom}
         fontSize={fontSize}
         isDefaultAppearance={isDefaultAppearance}
+        hasCustomStyle={!isDefaultStyle}
         onSelectTab={setActiveTabId}
         onCloseTab={handleCloseTab}
         onNewTab={() => handleNewTab()}
         onToggleTheme={toggleTheme}
+        onOpenThemeStudio={() => setThemeStudioOpen(true)}
         onChangeZoom={setZoom}
         onZoomIn={() => zoomIn(ZOOM_STEP)}
         onZoomOut={() => zoomOut(ZOOM_STEP)}
@@ -1635,6 +1646,13 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
           const target = contextMenu?.entry?.path ?? contextMenu?.directoryPath;
           if (target) setPropertiesModalPath(target);
         }}
+        onOpenCleaner={() => {
+          const target = contextMenu?.entry?.isDir
+            ? contextMenu.entry.path
+            : contextMenu?.directoryPath;
+          if (target) openCleanerForFolder(target);
+          handleGoCleaner();
+        }}
         onOpenTerminal={() => {
           const target = contextMenu?.entry?.path ?? contextMenu?.directoryPath;
           if (target) void handleOpenTerminal(target);
@@ -1700,6 +1718,12 @@ export function Explorer({ initialContext }: ExplorerProps = {}) {
         onCancel={() => setDeleteRequest(null)}
         onConfirm={(permanent) => void handleConfirmDelete(permanent)}
       />
+
+      <ThemeStudioModal
+        open={themeStudioOpen}
+        onClose={() => setThemeStudioOpen(false)}
+      />
+      </div>
     </div>
   );
 }
